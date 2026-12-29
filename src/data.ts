@@ -1,4 +1,5 @@
 import type { Database } from "../types/database";
+import { formatMonth } from "./lib/dates";
 
 type Tables = Database["public"]["Tables"];
 type GoalRow = Tables["goal"]["Row"];
@@ -9,14 +10,22 @@ export type GoalStatus = GoalRow["status"];
 export type ActivityStatus = ActivityRow["status"];
 export type Year = number | "all";
 
-type GoalResult = Pick<GoalRow, "slug" | "title" | "description" | "status" | "tags"> & {
-  activities: Pick<ActivityRow, "status" | "full_date">[];
+type EntryResult = Pick<ActivityRow, "id" | "title" | "status" | "full_date" | "tags"> & {
+  format: Pick<FormatRow, "name"> | null;
 };
 
-export interface Goal extends Omit<GoalResult, "tags"> {
+export interface Entry extends Omit<EntryResult, "tags"> {
   tags: string[];
+}
+
+type GoalResult = Pick<GoalRow, "slug" | "title" | "description" | "status" | "tags"> & {
+  activities: EntryResult[];
+};
+
+export interface Goal extends Omit<GoalResult, "tags" | "activities"> {
+  tags: string[];
+  activities: Entry[];
   counts: Record<ActivityStatus, number>;
-  percent: number;
   firstDate: string | undefined;
   lastDate: string | undefined;
 }
@@ -26,49 +35,76 @@ type ActivityResult = Pick<
   "id" | "title" | "full_date" | "status" | "notes" | "references" | "tags"
 > & {
   goal: Pick<GoalRow, "slug" | "title"> | null;
-  format: Pick<FormatRow, "name" | "color"> | null;
+  format: Pick<FormatRow, "name"> | null;
 };
 
 export interface Activity extends Omit<ActivityResult, "tags"> {
   tags: string[];
 }
 
-export type ActivityTitle = Pick<ActivityRow, "id" | "title"> & {
-  goal: Pick<GoalRow, "slug" | "title"> | null;
-};
-
 export interface ActivityFilter {
   goal?: string;
   status?: ActivityStatus | "all";
   year?: Year;
+  from?: string;
+  type?: string | undefined;
+  topic?: string | undefined;
+}
+
+const activityStatuses: ActivityStatus[] = ["completed", "upcoming", "in_progress"];
+
+export interface TimelineFilter {
+  status: ActivityStatus;
+  year: Year;
+  type: string | undefined;
+  topic: string | undefined;
+}
+
+export function timelineFilter(search: string): TimelineFilter {
+  const params = new URLSearchParams(search);
+  const year = periodOf(params.get("year") ?? undefined);
+  return {
+    status: activityStatuses.find((status) => status === params.get("status")) ?? "completed",
+    year: typeof year === "number" ? year : "all",
+    type: params.get("type") || undefined,
+    topic: params.get("topic") || undefined,
+  };
 }
 
 export const PAGE_SIZE = 30;
+const MAX_ROWS = 1000;
 
 const env = import.meta.env;
 const origin = typeof window === "undefined" ? env.VITE_SUPATYPE_URL : "";
 
 const goalsPath = `goal?${new URLSearchParams({
-  select: "slug,title,description,status,tags,activities:activity(status,full_date)",
+  select:
+    "slug,title,description,status,tags,activities:activity(id,title,status,full_date,tags,format:activity_format(name))",
   order: "created_at,id",
 })}`;
 
-const activityFields =
-  "id,title,full_date,status,notes,references,tags,format:activity_format(name,color)";
+const activityFields = "id,title,full_date,status,notes,references,tags";
 
 export function activitiesPath(filter: ActivityFilter, offset = 0, limit = PAGE_SIZE): string {
   const query = new URLSearchParams({
-    select: `${activityFields},${filter.goal ? "goal!inner" : "goal"}(slug,title)`,
+    select: [
+      activityFields,
+      `format:activity_format${filter.type ? "!inner" : ""}(name)`,
+      `goal${filter.goal ? "!inner" : ""}(slug,title)`,
+    ].join(),
     order: "full_date.desc,created_at.desc,id",
     offset: String(offset),
     limit: String(limit),
   });
   if (filter.goal) query.set("goal.slug", `eq.${filter.goal}`);
+  if (filter.type) query.set("format.name", `eq.${filter.type}`);
+  if (filter.topic) query.set("tags", `cs.{"${filter.topic.replace(/[\\"]/g, "\\$&")}"}`);
   if (filter.status && filter.status !== "all") query.set("status", `eq.${filter.status}`);
   if (filter.year && filter.year !== "all") {
     query.append("full_date", `gte.${filter.year}-01-01`);
     query.append("full_date", `lte.${filter.year}-12-31`);
   }
+  if (filter.from) query.append("full_date", `gte.${filter.from}`);
   return `activity?${query}`;
 }
 
@@ -82,11 +118,11 @@ async function load(path: string): Promise<unknown> {
 
 const early = new Map<string, Promise<unknown>>();
 
-export function prefetch(pathname: string): void {
+export function prefetch(pathname: string, search = ""): void {
   const goal = /^\/goal\/([^/]+)\/?$/.exec(pathname)?.[1];
   const paths = [goalsPath];
   if (goal) paths.push(activitiesPath({ goal }));
-  if (/^\/timeline\/?$/.test(pathname)) paths.push(activitiesPath({}));
+  if (/^\/timeline\/?$/.test(pathname)) paths.push(activitiesPath(timelineFilter(search)));
   for (const path of paths) {
     const request = load(path);
     // The query that uses this request reports the error.
@@ -107,16 +143,23 @@ const unique = (tags: string[] | null) => [...new Set(tags)];
 export function toGoal(row: GoalResult): Goal {
   const counts = { upcoming: 0, in_progress: 0, completed: 0 };
   for (const activity of row.activities) counts[activity.status]++;
-  const dates = row.activities.map((activity) => activity.full_date).sort();
+  const activities = row.activities
+    .map((activity) => ({ ...activity, tags: unique(activity.tags) }))
+    .sort((a, b) => a.full_date.localeCompare(b.full_date));
   return {
     ...row,
     tags: unique(row.tags),
+    activities,
     counts,
-    percent: Math.round((counts.completed / (row.activities.length || 1)) * 100),
-    firstDate: dates[0],
-    lastDate: dates.at(-1),
+    firstDate: activities[0]?.full_date,
+    lastDate: activities.at(-1)?.full_date,
   };
 }
+
+export const goalProgress = ({ counts, activities }: Goal): string =>
+  counts.completed < activities.length
+    ? `${counts.completed} of ${activityCount(activities.length)} completed`
+    : activityCount(activities.length);
 
 export const activityCount = (count: number): string =>
   `${count} ${count === 1 ? "activity" : "activities"}`;
@@ -146,42 +189,123 @@ export async function fetchActivities(
   return rows.map(toActivity);
 }
 
+export async function fetchAllActivities(filter: ActivityFilter = {}): Promise<Activity[]> {
+  const all: Activity[] = [];
+  let page: Activity[];
+  do {
+    page = await fetchActivities(filter, all.length, MAX_ROWS);
+    all.push(...page);
+  } while (page.length > 0);
+  return all;
+}
+
 export async function fetchActivity(id: string): Promise<Activity | null> {
   const query = new URLSearchParams({
-    select: `${activityFields},goal(slug,title)`,
+    select: `${activityFields},format:activity_format(name),goal(slug,title)`,
     id: `eq.${id}`,
   });
   const [row] = await get<ActivityResult[]>(`activity?${query}`);
   return row ? toActivity(row) : null;
 }
 
-export function fetchActivityTitles(): Promise<ActivityTitle[]> {
-  const query = new URLSearchParams({
-    select: "id,title,goal(slug,title)",
-    order: "full_date.desc,created_at.desc,id",
-  });
-  return get(`activity?${query}`);
-}
+type Dated = Pick<ActivityRow, "full_date">;
 
-export function activityYears(goals: Goal[]): number[] {
-  const years = goals.flatMap((goal) =>
-    goal.activities.map((a) => Number(a.full_date.slice(0, 4))),
-  );
+export function yearsOf(activities: Dated[]): number[] {
+  const years = activities.map((activity) => Number(activity.full_date.slice(0, 4)));
   return [...new Set(years)].sort((a, b) => b - a);
 }
 
-const monthOf = (activity: { full_date: string }) => activity.full_date.slice(0, 7);
-
-export function countByMonth(goals: Goal[], status: ActivityStatus | "all"): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const activity of goals.flatMap((goal) => goal.activities)) {
-    if (status !== "all" && activity.status !== status) continue;
-    const month = monthOf(activity);
-    counts.set(month, (counts.get(month) ?? 0) + 1);
-  }
-  return counts;
+export function matches(entry: Entry, { status, type, topic }: Omit<TimelineFilter, "year">) {
+  return (
+    entry.status === status &&
+    (!type || entry.format?.name === type) &&
+    (!topic || entry.tags.includes(topic))
+  );
 }
 
-export function groupByMonth(activities: Activity[]): [month: string, activities: Activity[]][] {
-  return [...Map.groupBy(activities, monthOf)];
+export interface Group<T> {
+  key: string;
+  label: string;
+  short: string;
+  items: T[];
+}
+
+function groupInto<T extends Dated>(groups: Group<T>[], activities: T[]): Group<T>[] {
+  const byKey = new Map(groups.map((group) => [group.key, group]));
+  for (const activity of activities) {
+    byKey.get(activity.full_date.slice(0, groups[0]?.key.length))?.items.push(activity);
+  }
+  return groups;
+}
+
+export function groupByMonth<T extends Dated>(activities: T[]): Group<T>[] {
+  const months = [...new Set(activities.map((activity) => activity.full_date.slice(0, 7)))];
+  return groupInto(months.map(monthGroup<T>), activities);
+}
+
+function monthGroup<T>(key: string): Group<T> {
+  const label = formatMonth(key);
+  return { key, label, short: label.slice(0, 3), items: [] };
+}
+
+export function groupByYear<T extends Dated>(activities: T[]): Group<T>[] {
+  const years = yearsOf(activities);
+  const last = years[0] ?? 0;
+  const groups: Group<T>[] = [];
+  for (let year = years.at(-1) ?? 1; year <= last; year++) {
+    const key = String(year);
+    groups.push({ key, label: key, short: key, items: [] });
+  }
+  return groupInto(groups, activities);
+}
+
+export type Period = "recent" | "all" | number;
+
+export function periodOf(value: string | undefined): Period | null {
+  if (value === undefined) return "recent";
+  if (value === "all") return value;
+  return /^[1-9]\d{3}$/.test(value) ? Number(value) : null;
+}
+
+export function periodStart(period: number | "recent", today: string): string {
+  if (period !== "recent") return `${period}-01-01`;
+  const date = new Date(today);
+  date.setUTCFullYear(date.getUTCFullYear() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+export function groupByMonthOf<T extends Dated>(
+  activities: T[],
+  period: number | "recent",
+  today: string,
+): Group<T>[] {
+  const last = period === "recent" ? today.slice(0, 7) : `${period}-12`;
+  const groups: Group<T>[] = [];
+  const month = new Date(`${periodStart(period, today).slice(0, 7)}-01`);
+  for (let key = ""; key < last; month.setUTCMonth(month.getUTCMonth() + 1)) {
+    key = month.toISOString().slice(0, 7);
+    groups.push(monthGroup(key));
+  }
+  return groupInto(groups, activities);
+}
+
+const NO_TYPE = "Not set";
+
+export function groupByType<T extends Pick<Entry, "format">>(activities: T[]): Group<T>[] {
+  const groups = new Map<string, Group<T>>();
+  for (const activity of activities) {
+    const key = activity.format?.name ?? NO_TYPE;
+    const group = groups.get(key) ?? { key, label: key, short: key, items: [] };
+    group.items.push(activity);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
+}
+
+export function topicsOf(activities: Pick<Entry, "tags">[]): [topic: string, count: number][] {
+  const counts = new Map<string, number>();
+  for (const topic of activities.flatMap((activity) => activity.tags)) {
+    counts.set(topic, (counts.get(topic) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]);
 }

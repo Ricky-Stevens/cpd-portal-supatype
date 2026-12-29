@@ -20,6 +20,21 @@ export function formatRange(first: string | undefined, last: string | undefined)
   return first === last ? formatDate(first) : `${formatDate(first)} — ${formatDate(last)}`;
 }
 
+const shortMonth = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function formatSpan(first: string | undefined, last: string | undefined): string {
+  if (!first || !last) return "";
+  const [from, to] = [first, last].map((date) => shortMonth.format(new Date(date)));
+  return from === to ? `${from}` : `${from} to ${to}`;
+}
+
 export function currentMonth(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
+
+export const today = (now = new Date()): string =>
+  `${currentMonth(now)}-${String(now.getDate()).padStart(2, "0")}`;

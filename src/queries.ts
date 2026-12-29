@@ -3,10 +3,13 @@ import {
   type ActivityFilter,
   fetchActivities,
   fetchActivity,
-  fetchActivityTitles,
+  fetchAllActivities,
   fetchGoals,
   PAGE_SIZE,
+  type Period,
+  periodStart,
 } from "./data";
+import { today } from "./lib/dates";
 
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: fetchGoals });
 
@@ -27,5 +30,11 @@ export const useActivity = (id: string | null) =>
     enabled: id !== null,
   });
 
-export const useActivityTitles = () =>
-  useQuery({ queryKey: ["activity-titles"], queryFn: fetchActivityTitles });
+export const useRecord = (period: Period) =>
+  useQuery({
+    queryKey: ["record", period],
+    queryFn: () =>
+      fetchAllActivities(
+        period === "recent" ? { from: periodStart(period, today()) } : { year: period },
+      ),
+  });

@@ -5,7 +5,7 @@ export function stripMarkdown(md: string): string {
     .replaceAll(/```[\s\S]*?```/g, "")
     .replaceAll(/^#{1,6}\s+/gm, "")
     .replaceAll(/\*\*(.+?)\*\*/g, "$1")
-    .replaceAll(/\*(?!\s)(.+?)\*/g, "$1")
+    .replaceAll(/(?<!\w)\*(?!\s)(.+?)(?<!\s)\*(?!\w)/g, "$1")
     .replaceAll(/(?<!\w)__(.+?)__(?!\w)/g, "$1")
     .replaceAll(/(?<!\w)_(.+?)_(?!\w)/g, "$1")
     .replaceAll(/~~(.+?)~~/g, "$1")

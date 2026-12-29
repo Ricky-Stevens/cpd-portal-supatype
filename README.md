@@ -5,6 +5,14 @@ You edit the content through an AI client. The site has no admin pages, no login
 
 Live site: [www.ricky-stevens.com](https://www.ricky-stevens.com)
 
+## Pages
+
+| Page        | Content                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| `/`         | One dot for each completed activity by year or type, the topics and the goals            |
+| `/timeline` | The completed or planned activities by month. The address holds the filters              |
+| `/record`   | A CPD record for an auditor: the last 12 months, one year or all years. It prints to PDF |
+
 ## How it works
 
 ```
@@ -47,21 +55,23 @@ After you add a goal, or change, hide or delete a title or a goal description, r
 
 ## Commands
 
-| Command                                         | Result                                                                  |
-| ----------------------------------------------- | ----------------------------------------------------------------------- |
-| `bun run dev`                                   | Starts the site on your computer with the live data                     |
-| `bun run build`                                 | Builds the site. Use `bunx supatype build` to supply the project values |
-| `bun run generate`                              | Writes the database types from the schema                               |
-| `bun run lint`, `bun run typecheck`, `bun test` | Runs the checks                                                         |
-| `bun run deploy`                                | Pushes the schema and publishes the site                                |
-| `bun run refresh`                               | Publishes the site only                                                 |
-| `bun run check:live <url>`                      | Tests the access rules and the pages of a live site                     |
-| `bunx supatype deploy rollback`                 | Puts back the previous site                                             |
+| Command                                         | Result                                                                                                               |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `bun run dev`                                   | Starts the site on your computer with the live data                                                                  |
+| `bun run build`                                 | Builds the site. Use `bunx supatype build` to supply the project values                                              |
+| `bun run generate`                              | Writes the database types from the schema                                                                            |
+| `bun run lint`, `bun run typecheck`, `bun test` | Runs the checks                                                                                                      |
+| `bun run deploy`                                | Pushes the schema and publishes the site                                                                             |
+| `bun run refresh`                               | Publishes the site only                                                                                              |
+| `bun run check:live <url> [id]...`              | Tests the access rules and the pages of a live site. Add the ids of hidden records to prove that they are not public |
+| `bunx supatype deploy rollback`                 | Puts back the previous site                                                                                          |
 
 ## Security
 
 - The public key is in the site. It can only read rows that are not hidden.
-- Sign-up, storage, GraphQL and open realtime channels are off.
+- Sign-up, file storage and open realtime channels are off.
+- The public key can also read the query statistics and call the GraphQL function of the database. Supatype controls these two.
+  The statistics hold no content, and the GraphQL function obeys the same access rules.
 - Each page has a content security policy. The site loads nothing from other hosts.
 - Hidden rows and the version history are not public.
 
@@ -76,6 +86,7 @@ After you add a goal, or change, hide or delete a title or a goal description, r
 ## Backup and restore
 
 Supatype keeps 100 versions of each record. You can restore a version in Studio.
+A restore also restores the old `hidden` value, so it can make a hidden record public. Check `hidden` after each restore.
 A deleted record loses its versions too, so set `hidden` to `true` and do not delete.
 
 Make a full copy at regular times:

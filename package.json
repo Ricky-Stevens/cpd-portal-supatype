@@ -20,11 +20,9 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.109.0",
-    "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
-    "react-plock": "^4.0.0",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
     "wouter": "^3.13.0",

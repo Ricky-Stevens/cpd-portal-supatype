@@ -6,7 +6,7 @@ export function Spinner() {
       <div
         role="status"
         aria-label="Loading"
-        className="h-8 w-8 animate-spin rounded-full border-2 border-amber-500 border-t-transparent"
+        className="h-8 w-8 animate-spin rounded-full border-2 border-ink border-t-transparent"
       />
     </div>
   );
@@ -15,12 +15,12 @@ export function Spinner() {
 export function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
-      <h2 className="text-lg font-semibold text-stone-900">Something went wrong</h2>
-      <p className="text-sm text-stone-500">The content did not load</p>
+      <h2 className="text-lg font-semibold text-ink">Something went wrong</h2>
+      <p className="text-muted">The content did not load</p>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white transition hover:bg-stone-800"
+        className="h-10 rounded-full bg-ink px-5 font-medium text-canvas transition-opacity hover:opacity-85"
       >
         Try again
       </button>

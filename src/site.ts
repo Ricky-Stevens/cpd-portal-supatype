@@ -26,6 +26,12 @@ export const timelineMeta: PageMeta = {
   path: "/timeline",
 };
 
+export const recordMeta: PageMeta = {
+  title: `CPD record | ${suffix}`,
+  description: `CPD record of ${site.owner}: dated activities, the goal of each one, what was learned and the source.`,
+  path: "/record",
+};
+
 export const notFoundMeta: PageMeta = {
   title: `Not found | ${suffix}`,
   description: goalsMeta.description,

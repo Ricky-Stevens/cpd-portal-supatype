@@ -1,5 +1,6 @@
-import { type RefObject, useEffect, useSyncExternalStore } from "react";
-import { useLocation } from "wouter";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useLocation, useSearch } from "wouter";
+import { type TimelineFilter, timelineFilter } from "../data";
 import { type PageMeta, site } from "../site";
 import { useStore } from "../store";
 
@@ -15,37 +16,49 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
-export const useReducedMotion = () => useMediaQuery("(prefers-reduced-motion: reduce)");
-
 export function useViewMode(): "grid" | "rows" {
   const viewMode = useStore((state) => state.viewMode);
   const isMobile = useMediaQuery("(max-width: 639px)");
   return isMobile ? "rows" : viewMode;
 }
 
-export function useSection(): "goals" | "goal" | "timeline" | null {
+export function useSection(): "goals" | "goal" | "timeline" | "record" | null {
   const [path] = useLocation();
   if (path === "/") return "goals";
   if (/^\/timeline\/?$/.test(path)) return "timeline";
+  if (/^\/record(\/|$)/.test(path)) return "record";
   return path.startsWith("/goal/") ? "goal" : null;
 }
 
-export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) close();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [ref, open, close]);
+export function useWithParam(): (name: string, value: string | undefined) => string {
+  const [path] = useLocation();
+  const search = useSearch();
+  return (name, value) => {
+    const params = new URLSearchParams(search);
+    if (value) params.set(name, value);
+    else params.delete(name);
+    return params.size > 0 ? `${path}?${params}` : path;
+  };
+}
+
+export function useTimelineFilter(): TimelineFilter {
+  const search = useSearch();
+  return useMemo(() => timelineFilter(search), [search]);
+}
+
+export function useWidth(): [
+  ref: (element: HTMLElement | null) => (() => void) | undefined,
+  width: number,
+] {
+  const [width, setWidth] = useState(0);
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    setWidth(element.clientWidth);
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
 }
 
 function setHeadTag(selector: string, tag: "meta" | "link", attributes: Record<string, string>) {

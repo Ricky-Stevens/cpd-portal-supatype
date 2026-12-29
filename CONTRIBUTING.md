@@ -12,15 +12,15 @@ bun run lint && bun run typecheck && bun test
 
 ## Where to find things
 
-| Path                    | Content                                   |
-| ----------------------- | ----------------------------------------- |
-| `schema/index.ts`       | Tables, limits and access rules           |
-| `src/site.ts`           | Name, address, links and page titles      |
-| `src/data.ts`           | Requests and data mapping                 |
-| `src/pages/`            | Goals, one goal, timeline and "not found" |
-| `src/components/`       | Visual parts and effects                  |
-| `scripts/prerender.tsx` | Static HTML, security policy and sitemap  |
-| `scripts/check-live.ts` | Tests for a live site                     |
+| Path                    | Content                                               |
+| ----------------------- | ----------------------------------------------------- |
+| `schema/index.ts`       | Tables, limits and access rules                       |
+| `src/site.ts`           | Name, address, links and page titles                  |
+| `src/data.ts`           | Requests and data mapping                             |
+| `src/pages/`            | Goals, one goal, timeline, CPD record and "not found" |
+| `src/components/`       | Visual parts and effects                              |
+| `scripts/prerender.tsx` | Static HTML, security policy and sitemap              |
+| `scripts/check-live.ts` | Tests for a live site                                 |
 
 ## Rules
 

@@ -1,76 +1,45 @@
-import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "wouter";
 import { cn } from "../lib/cn";
 import { useSection } from "../lib/hooks";
 import { site } from "../site";
 import { useStore } from "../store";
-import { DecryptedText } from "./decrypted-text";
-import { StatusFilter, YearFilter } from "./filters";
 import { Icon, Shape } from "./icons";
-import { MobileNav } from "./mobile-nav";
-import { ViewToggle } from "./view-toggle";
 
-const iconLink = "text-stone-400 transition-colors hover:text-stone-600";
+const iconButton =
+  "flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink";
 
 export function Header() {
   const section = useSection();
   return (
-    <>
-      <header className="sticky top-0 z-30 border-b border-stone-200/40 bg-white/80 backdrop-blur-sm sm:hidden">
-        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-4">
-          <h1 className="text-base font-bold text-stone-900">
-            <span className="brand-gradient">CPD</span>
-            <span className="ml-1 font-semibold text-stone-600">Portal</span>
-          </h1>
-          <div className="flex items-center gap-1.5">
-            <ThemeToggle />
-            <MobileNav />
-          </div>
-        </div>
-      </header>
-
-      <header className="hidden border-b border-stone-200/40 bg-white/55 backdrop-blur-[1px] sm:block">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg font-bold text-stone-900">
-              <span className="brand-gradient">CPD</span>
-              <span className="ml-1.5 font-semibold text-stone-600">Portal</span>
-            </h1>
-            <DecryptedText
-              text={site.owner}
-              from="start"
-              speed={40}
-              className="text-xs text-stone-400"
-              encryptedClassName="text-xs text-stone-300"
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <SocialLink href={site.github} label="GitHub" shape="github" />
-            <SocialLink href={site.linkedin} label="LinkedIn" shape="linkedin" />
-          </div>
-        </div>
-      </header>
-
-      <div className="relative z-20 hidden border-b border-stone-200/40 bg-white/55 backdrop-blur-[1px] sm:block">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6">
-          <nav className="flex items-center">
-            <Tab href="/" active={section === "goals" || section === "goal"}>
-              Goals
-            </Tab>
-            <Tab href="/timeline" active={section === "timeline"}>
-              Timeline
-            </Tab>
-          </nav>
-          <div className="flex items-center gap-2">
-            {(section === "goals" || section === "timeline") && <StatusFilter />}
-            {section === "timeline" && <YearFilter />}
-            <ViewToggle />
-          </div>
+    <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur-xl print:hidden">
+      <div className="mx-auto flex h-14 max-w-[76rem] items-center gap-1 px-4 sm:h-16 sm:gap-6 sm:px-8">
+        <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-ink">
+          <span aria-hidden="true" className="ramp-bar h-3 w-3 rounded-full" />
+          <span className="max-sm:sr-only">CPD</span>
+          <span className="hidden font-normal text-muted md:inline">{site.owner}</span>
+        </Link>
+        <nav aria-label="Pages" className="flex flex-1 items-center sm:gap-1">
+          <Tab href="/" active={section === "goals" || section === "goal"}>
+            Goals
+          </Tab>
+          <Tab href="/timeline" active={section === "timeline"}>
+            Timeline
+          </Tab>
+          <Tab href="/record" active={section === "record"}>
+            Record
+          </Tab>
+        </nav>
+        <div className="-mr-2 flex items-center">
+          <SearchButton />
+          <ThemeToggle />
+          <span className="hidden sm:flex">
+            <SocialLinks />
+          </span>
         </div>
       </div>
-    </>
+    </header>
   );
 }
 
@@ -80,59 +49,85 @@ function Tab({ href, active, children }: { href: string; active: boolean; childr
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative px-4 py-3 text-sm font-semibold transition-colors sm:text-base",
-        active ? "text-amber-700" : "text-stone-400 hover:text-stone-600",
+        "rounded-full px-2 py-1.5 text-sm font-medium transition-colors sm:px-3.5",
+        active ? "bg-raised text-ink" : "text-muted hover:text-ink",
       )}
     >
       {children}
-      {active && (
-        <motion.div
-          layoutId="tab-indicator"
-          className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-amber-500"
-          transition={{ type: "spring", stiffness: 400, damping: 30 }}
-        />
-      )}
     </Link>
   );
 }
 
-function SocialLink({
-  href,
-  label,
-  shape,
-}: {
-  href: string;
-  label: string;
-  shape: "github" | "linkedin";
-}) {
-  if (!href) return null;
+export function SocialLinks() {
+  const links = [
+    { href: site.github, label: "GitHub", shape: "github" },
+    { href: site.linkedin, label: "LinkedIn", shape: "linkedin" },
+  ] as const;
+  return links
+    .filter(({ href }) => href)
+    .map(({ href, label, shape }) => (
+      <a
+        key={label}
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={iconButton}
+        aria-label={label}
+      >
+        <Shape name={shape} className="h-[18px] w-[18px]" />
+      </a>
+    ));
+}
+
+function SearchButton() {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={iconLink}
-      aria-label={label}
+    <button
+      type="button"
+      onClick={() => useStore.setState({ paletteOpen: true })}
+      aria-keyshortcuts="Control+K Meta+K"
+      className="flex h-10 w-10 items-center justify-center gap-2 rounded-full text-sm text-muted transition-colors hover:bg-raised hover:text-ink lg:mr-2 lg:h-9 lg:w-52 lg:border lg:border-line lg:bg-surface lg:px-3.5"
     >
-      <Shape name={shape} className="h-5 w-5" />
-    </a>
+      <Icon name="search" className="h-[18px] w-[18px] lg:h-4 lg:w-4" />
+      <span className="sr-only flex-1 text-left lg:not-sr-only">Search</span>
+      <kbd className="hidden font-mono text-xs lg:inline">Ctrl K</kbd>
+    </button>
   );
 }
 
 function ThemeToggle() {
   const isDark = useStore((state) => state.theme) === "dark";
-  const toggle = () => {
-    document.documentElement.classList.toggle("dark", !isDark);
-    useStore.setState({ theme: isDark ? "light" : "dark" });
+
+  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+    const root = document.documentElement;
+    const change = () => {
+      root.classList.toggle("dark", !isDark);
+      flushSync(() => useStore.setState({ theme: isDark ? "light" : "dark" }));
+    };
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      change();
+      return;
+    }
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    root.style.setProperty("--from-x", `${left + width / 2}px`);
+    root.style.setProperty("--from-y", `${top + height / 2}px`);
+    root.classList.add("theme-change");
+    document
+      .startViewTransition(change)
+      .finished.finally(() => root.classList.remove("theme-change"));
   };
+
   return (
     <button
       type="button"
       onClick={toggle}
-      className={iconLink}
+      className={iconButton}
       aria-label={isDark ? "Use the light theme" : "Use the dark theme"}
     >
-      {isDark ? <Icon name="sun" className="h-5 w-5" /> : <Shape name="moon" className="h-5 w-5" />}
+      {isDark ? (
+        <Icon name="sun" className="h-[18px] w-[18px]" />
+      ) : (
+        <Shape name="moon" className="h-[18px] w-[18px]" />
+      )}
     </button>
   );
 }

@@ -1,78 +1,162 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
 import { ActivityBlade } from "../components/activity-blade";
 import { ActivityCard, ActivityRow } from "../components/activity-items";
-import { CountUp } from "../components/count-up";
 import { Icon } from "../components/icons";
 import { LoadMore, nextPageLoader } from "../components/load-more";
-import { LoadError } from "../components/messages";
-import { countByMonth, groupByMonth } from "../data";
-import { currentMonth, formatMonth } from "../lib/dates";
-import { useViewMode } from "../lib/hooks";
+import { LoadError, Spinner } from "../components/messages";
+import { Ribbon } from "../components/ribbon";
+import { Segmented } from "../components/segmented";
+import { ViewToggle } from "../components/view-toggle";
+import {
+  type ActivityStatus,
+  activityCount,
+  groupByMonth,
+  groupByYear,
+  matches,
+  type TimelineFilter,
+} from "../data";
+import { currentMonth } from "../lib/dates";
+import { useTimelineFilter, useViewMode, useWithParam } from "../lib/hooks";
+import { statusLabels } from "../lib/status";
 import { useActivities, useGoals } from "../queries";
-import { useStore } from "../store";
+import { site } from "../site";
 
 const HEADER_OFFSET = 72;
 
 export function TimelinePage() {
-  const year = useStore((state) => state.year);
-  const status = useStore((state) => state.activityStatus);
+  const filter = useTimelineFilter();
+  const withParam = useWithParam();
+  const [, navigate] = useLocation();
+  const { data: goals, isPending, refetch } = useGoals();
+  const entries = useMemo(() => goals?.flatMap((goal) => goal.activities) ?? [], [goals]);
+  const found = useMemo(() => entries.filter((entry) => matches(entry, filter)), [entries, filter]);
+  const years = useMemo(() => {
+    const byKey = new Map(groupByYear(found).map((group) => [group.key, group]));
+    return groupByYear(entries).map((group) => byKey.get(group.key) ?? { ...group, items: [] });
+  }, [entries, found]);
+
+  const change = (name: string, value: string | undefined) =>
+    navigate(withParam(name, value), { replace: true });
+  const statuses: ActivityStatus[] = ["completed", "upcoming"];
+  if (filter.status === "in_progress" || entries.some((entry) => entry.status === "in_progress")) {
+    statuses.push("in_progress");
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4 pt-8 sm:pt-14">
+        <h1 className="text-title">Timeline</h1>
+        <div className="flex items-center gap-2 max-sm:w-full print:hidden">
+          <Segmented
+            label="Status of the activities"
+            options={statuses.map((status) => ({
+              label: statusLabels[status],
+              active: status === filter.status,
+              select: () => change("status", status === "completed" ? undefined : status),
+              count:
+                goals && entries.filter((entry) => matches(entry, { ...filter, status })).length,
+            }))}
+          />
+          <ViewToggle />
+        </div>
+      </div>
+      <div className="mt-8 min-h-36 sm:min-h-40 print:hidden">
+        {!goals && !isPending && <LoadError onRetry={refetch} />}
+        <Ribbon
+          years={years}
+          year={filter.year}
+          onSelect={(year) => change("year", year === "all" ? undefined : String(year))}
+        />
+      </div>
+      <Chips filter={filter} />
+      <Months filter={filter} totals={found} />
+    </>
+  );
+}
+
+function Chips({ filter }: { filter: TimelineFilter }) {
+  const withParam = useWithParam();
+  const chips = [
+    { name: "year", value: filter.year === "all" ? undefined : String(filter.year) },
+    { name: "type", value: filter.type },
+    { name: "topic", value: filter.topic },
+  ].filter(({ value }) => value);
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-2 empty:hidden">
+      {chips.map(({ name, value }) => (
+        <Link
+          key={name}
+          href={withParam(name, undefined)}
+          replace
+          onClick={() => document.querySelector("main")?.focus()}
+          className="flex h-8 items-center gap-2 rounded-full bg-ink pr-2.5 pl-3.5 text-sm font-medium text-canvas transition-opacity hover:opacity-85"
+        >
+          {value}
+          <Icon name="close" strokeWidth={2.5} className="h-3.5 w-3.5 print:hidden" />
+          <span className="sr-only">Remove the {name} filter</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function Months({ filter, totals }: { filter: TimelineFilter; totals: { full_date: string }[] }) {
   const viewMode = useViewMode();
-  const { data: goals } = useGoals();
-  const activities = useActivities({ status, year });
+  const activities = useActivities(filter);
   const months = useMemo(() => groupByMonth(activities.data ?? []), [activities.data]);
-  const totals = useMemo(() => countByMonth(goals ?? [], status), [goals, status]);
   const thisMonth = currentMonth();
-  const jumpMonth = months.find(([month]) => month <= thisMonth)?.[0];
+  const jumpMonth = months.find(({ key }) => key <= thisMonth)?.key;
   const { watch, isPast, jump } = useJumpTarget();
 
-  if (activities.isPending) return <TimelineSkeleton />;
+  if (activities.isPending) return <Spinner />;
   if (!activities.data) return <LoadError onRetry={activities.refetch} />;
 
   return (
     <>
-      {months.length === 0 && (
-        <div className="mt-16 text-center text-stone-400">No activities found</div>
-      )}
-      {months.length > 0 && (
-        <div className="relative mt-6">
-          <div className="absolute left-5 top-0 bottom-0 w-px bg-gradient-to-b from-amber-300 via-stone-200 to-stone-100 sm:left-6" />
-          {months.map(([month, items]) => (
-            <div
-              key={month}
-              ref={month === jumpMonth ? watch : undefined}
-              className="mb-8 scroll-mt-20"
-            >
-              <div className="relative mb-3 flex items-center">
-                <div className="z-10 flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-700 ring-2 ring-amber-300 sm:h-12 sm:w-12 sm:text-sm">
-                  <CountUp to={totals.get(month) ?? items.length} duration={0.8} />
-                </div>
-                <h2 className="ml-4 text-lg font-semibold text-stone-800">{formatMonth(month)}</h2>
-              </div>
-              {viewMode === "rows" ? (
-                <div className="ml-5 flex flex-col gap-0 divide-y divide-stone-100 border-l border-stone-100 pl-8 sm:ml-6 sm:pl-10">
-                  {items.map((activity, index) => (
-                    <ActivityRow key={activity.id} activity={activity} index={index} showGoal />
-                  ))}
-                </div>
-              ) : (
-                <div className="ml-5 grid grid-cols-1 gap-2 border-l border-stone-100 pl-8 sm:ml-6 sm:grid-cols-2 sm:pl-10">
-                  {items.map((activity, index) => (
-                    <ActivityCard key={activity.id} activity={activity} index={index} showGoal />
-                  ))}
-                </div>
+      {months.length === 0 && <p className="mt-16 text-center text-muted">No activities found</p>}
+      <p className="mt-6 hidden text-sm print:block">
+        This page prints only the activities on the screen. For all of them, print {site.url}
+        /record/
+        {filter.year}.
+      </p>
+      {months.map(({ key, label, items }) => (
+        <section
+          key={key}
+          ref={key === jumpMonth ? watch : undefined}
+          className="mt-10 grid scroll-mt-20 gap-x-8 gap-y-4 lg:mt-14 lg:grid-cols-[12rem_1fr]"
+        >
+          <div className="sticky top-14 z-10 -mx-4 flex items-baseline justify-between gap-3 bg-canvas/90 px-4 py-2.5 backdrop-blur-md sm:top-16 sm:-mx-8 sm:px-8 lg:top-24 lg:mx-0 lg:block lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none print:static">
+            <h2 className="text-lg font-semibold tracking-tight">{label}</h2>
+            <p className="text-sm text-muted lg:mt-1">
+              {activityCount(
+                totals.filter(({ full_date }) => full_date.startsWith(key)).length || items.length,
               )}
+            </p>
+          </div>
+          {viewMode === "rows" ? (
+            <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+              {items.map((activity) => (
+                <ActivityRow key={activity.id} activity={activity} showGoal />
+              ))}
             </div>
-          ))}
-          <LoadMore pages={activities} />
-        </div>
-      )}
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {items.map((activity) => (
+                <ActivityCard key={activity.id} activity={activity} showGoal />
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+      <LoadMore pages={activities} />
       {isPast && (
         <button
           type="button"
           onClick={jump}
-          className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-300 bg-white/95 px-4 py-2 text-sm font-medium text-amber-700 shadow-lg shadow-stone-900/10 backdrop-blur-sm transition-colors hover:bg-amber-50"
+          className="fade-in fixed bottom-6 left-1/2 z-20 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-canvas shadow-xl transition-opacity hover:opacity-85 print:hidden"
         >
-          <Icon name="clock" strokeWidth={2.5} className="h-3.5 w-3.5" />
+          <Icon name="clock" className="h-4 w-4" />
           {jumpMonth === thisMonth ? "Jump to this month" : "Jump to latest month"}
         </button>
       )}
@@ -82,10 +166,10 @@ export function TimelinePage() {
 }
 
 function useJumpTarget() {
-  const target = useRef<HTMLDivElement>(null);
+  const target = useRef<HTMLElement>(null);
   const [isPast, setIsPast] = useState(false);
 
-  const watch = useCallback((element: HTMLDivElement) => {
+  const watch = useCallback((element: HTMLElement) => {
     target.current = element;
     const observer = new IntersectionObserver(
       ([entry]) =>
@@ -99,19 +183,6 @@ function useJumpTarget() {
     };
   }, []);
 
-  const jump = () => target.current?.scrollIntoView({ block: "start" });
+  const jump = () => target.current?.scrollIntoView();
   return { watch, isPast, jump };
-}
-
-function TimelineSkeleton() {
-  return (
-    <div className="mt-6 min-h-screen space-y-3">
-      {["a", "b", "c", "d", "e"].map((id) => (
-        <div
-          key={id}
-          className="h-20 animate-pulse rounded-lg border border-stone-200 bg-stone-50"
-        />
-      ))}
-    </div>
-  );
 }

@@ -9,7 +9,7 @@ addEventListener("vite:preloadError", () => {
   location.reload();
 });
 
-prefetch(location.pathname);
+prefetch(location.pathname, location.search);
 
 const root = document.getElementById("root");
 if (root) import("./app").then(({ mount }) => mount(root));

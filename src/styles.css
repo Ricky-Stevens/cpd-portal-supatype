@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
-@custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
   font-family: "Geist";
@@ -51,141 +50,209 @@
 }
 
 @theme inline {
-  --font-sans: "Geist", "Geist Fallback";
-  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  --font-sans: "Geist", "Geist Fallback", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Geist Mono Fallback", monospace;
 }
 
-:root {
-  --background: #fff;
-  --foreground: #0f172a;
-  --focus: #d97706;
-  --selection: #fef3c7;
-  --selection-text: #78350f;
-  --dot: #fafafa;
-  --dot-active: #fde68a;
-  --spotlight-green: rgb(34 197 94 / 0.07);
-  --spotlight-stone: rgb(120 113 108 / 0.1);
-  --spotlight-sky: rgb(56 189 248 / 0.08);
-  --brand-light: #d97706;
-  --brand-mid: #b45309;
-  --brand-dark: #92400e;
+@theme {
+  --color-*: initial;
+  --color-canvas: #fbfafd;
+  --color-surface: #ffffff;
+  --color-raised: #f3f1f8;
+  --color-line: #e6e3ee;
+  --color-edge: #878394;
+  --color-ink: #171420;
+  --color-muted: #5e5b6b;
+  --color-needle: #e9e6f0;
+  --color-needle-near: #6f6a80;
+  --color-ramp-0: #9188be;
+  --color-ramp-1: #ce3c9c;
+  --color-ramp-2: #e8590c;
+
+  --text-display: clamp(2.125rem, 1.3rem + 3.4vw, 3.75rem);
+  --text-display--line-height: 1.06;
+  --text-display--letter-spacing: -0.045em;
+  --text-display--font-weight: 600;
+  --text-title: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.035em;
+  --text-title--font-weight: 600;
 }
 
-.dark {
-  color-scheme: dark;
-  --background: #0c0a09;
-  --foreground: #f5f5f4;
-  --focus: #fbbf24;
-  --selection: #78350f;
-  --selection-text: #fef3c7;
-  --dot: #161311;
-  --dot-active: #4a3a22;
-  --spotlight-green: rgb(34 197 94 / 0.16);
-  --spotlight-stone: rgb(168 162 158 / 0.16);
-  --spotlight-sky: rgb(56 189 248 / 0.16);
-  --brand-light: #fcd34d;
-  --brand-mid: #fbbf24;
-  --brand-dark: #d97706;
-
-  --color-white: #151210;
-  --color-stone-50: #1c1917;
-  --color-stone-100: #292524;
-  --color-stone-200: #3b3633;
-  --color-stone-300: #57534e;
-  --color-stone-400: #a8a29e;
-  --color-stone-500: #b8b2ad;
-  --color-stone-600: #d6d3d1;
-  --color-stone-700: #e7e5e4;
-  --color-stone-800: #f0eeec;
-  --color-stone-900: #fafaf9;
-  --color-amber-50: #2b1d0a;
-  --color-amber-100: #3d2808;
-  --color-amber-200: #5c3a0c;
-  --color-amber-300: #8a5a10;
-  --color-amber-400: #d97706;
-  --color-amber-600: #f59e0b;
-  --color-amber-700: #fbbf24;
-  --color-amber-900: #fde68a;
-  --color-yellow-50: #2a2108;
-  --color-yellow-200: #54420f;
-  --color-yellow-600: #eab308;
-  --color-yellow-700: #fde047;
-  --color-green-50: #0c2114;
-  --color-green-100: #14532d;
-  --color-green-200: #14532d;
-  --color-green-300: #166534;
-  --color-green-400: #22c55e;
-  --color-green-700: #86efac;
-  --color-sky-50: #0b2230;
-  --color-sky-100: #0c4a6e;
-  --color-sky-200: #0c4a6e;
-  --color-sky-300: #0b5f8a;
-  --color-sky-400: #38bdf8;
-  --color-sky-600: #7dd3fc;
-  --color-sky-700: #7dd3fc;
-  --color-orange-50: #2c1708;
-  --color-orange-600: #fdba74;
-  --color-emerald-50: #062a20;
-  --color-emerald-600: #6ee7b7;
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-}
-
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-::selection {
-  background-color: var(--selection);
-  color: var(--selection-text);
-}
-
-.brand-gradient {
-  background:
-    linear-gradient(
-      90deg,
-      var(--brand-light),
-      var(--brand-mid),
-      var(--brand-dark),
-      var(--brand-light)
-    )
-    0 / 400% 100%;
-  background-clip: text;
-  color: transparent;
-  animation: gradient-shift 6s ease infinite;
-}
-
-.format-badge {
-  background-color: color-mix(in srgb, var(--format) 10.2%, transparent);
-  color: var(--format);
-}
-
-.dark .format-badge {
-  background-color: color-mix(in srgb, var(--format) 20%, transparent);
-  color: color-mix(in oklab, var(--format), white 55%);
-}
-
-@keyframes gradient-shift {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
+@media not print {
+  .dark {
+    color-scheme: dark;
+    --color-canvas: #0b0a12;
+    --color-surface: #14121d;
+    --color-raised: #1f1c2b;
+    --color-line: #2a2738;
+    --color-edge: #726e82;
+    --color-ink: #f2f1f7;
+    --color-muted: #a8a5b4;
+    --color-needle: #1d1a29;
+    --color-needle-near: #8f8aa3;
+    --color-ramp-0: #7262b7;
+    --color-ramp-1: #e652a3;
+    --color-ramp-2: #ffa349;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@layer base {
   html {
-    scroll-behavior: auto;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    scroll-padding-top: 5rem;
   }
-  .brand-gradient {
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-canvas);
+  }
+}
+
+@utility glow {
+  background:
+    radial-gradient(
+      42rem 26rem at 12% 0%,
+      color-mix(in oklab, var(--color-ramp-0) 20%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      46rem 26rem at 88% 4%,
+      color-mix(in oklab, var(--color-ramp-2) 13%, transparent),
+      transparent 70%
+    );
+}
+
+@utility ramp-bar {
+  background: linear-gradient(
+    90deg in oklab,
+    var(--color-ramp-0),
+    var(--color-ramp-1),
+    var(--color-ramp-2)
+  );
+}
+
+@utility prose-notes {
+  --tw-prose-body: var(--color-ink);
+  --tw-prose-headings: var(--color-ink);
+  --tw-prose-bold: var(--color-ink);
+  --tw-prose-links: var(--color-ink);
+  --tw-prose-code: var(--color-ink);
+  --tw-prose-counters: var(--color-muted);
+  --tw-prose-bullets: var(--color-edge);
+  --tw-prose-quotes: var(--color-muted);
+  --tw-prose-quote-borders: var(--color-line);
+  --tw-prose-hr: var(--color-line);
+  --tw-prose-th-borders: var(--color-line);
+  --tw-prose-td-borders: var(--color-line);
+  --tw-prose-pre-bg: var(--color-raised);
+  --tw-prose-pre-code: var(--color-ink);
+
+  p {
+    white-space: pre-line;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(11 10 18 / 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dot {
+    transition:
+      transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1),
+      opacity 0.25s ease;
+  }
+
+  .fade-in {
+    animation: fade-in 0.35s ease-out;
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  dialog.panel {
+    translate: 100% 0;
+    transition:
+      translate 0.28s cubic-bezier(0.2, 0.9, 0.25, 1),
+      display 0.28s allow-discrete,
+      overlay 0.28s allow-discrete;
+
+    &[open] {
+      translate: 0 0;
+
+      @starting-style {
+        translate: 100% 0;
+      }
+    }
+  }
+
+  dialog::backdrop {
+    transition:
+      opacity 0.28s,
+      display 0.28s allow-discrete,
+      overlay 0.28s allow-discrete;
+    opacity: 0;
+  }
+
+  dialog[open]::backdrop {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 0.28s;
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.18s;
+  }
+
+  .theme-change::view-transition-old(root) {
     animation: none;
+  }
+
+  .theme-change::view-transition-new(root) {
+    animation: open-circle 0.5s ease-in-out;
+  }
+
+  @keyframes open-circle {
+    from {
+      clip-path: circle(0 at var(--from-x) var(--from-y));
+    }
+    to {
+      clip-path: circle(150vmax at var(--from-x) var(--from-y));
+    }
+  }
+}
+
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  html {
+    font-size: 11.5px;
   }
 }

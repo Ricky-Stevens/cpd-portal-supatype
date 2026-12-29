@@ -3,10 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { Header } from "../src/components/header";
-import { type Activity, fetchActivities, fetchGoals, type Goal } from "../src/data";
+import { type Activity, fetchAllActivities, fetchGoals, type Goal } from "../src/data";
 import { formatDate, formatRange } from "../src/lib/dates";
 import { statusLabels } from "../src/lib/status";
-import { goalMeta, goalsMeta, type PageMeta, site, timelineMeta } from "../src/site";
+import { goalMeta, goalsMeta, type PageMeta, recordMeta, site, timelineMeta } from "../src/site";
 
 const POLICY = [
   "default-src 'none'",
@@ -18,8 +18,6 @@ const POLICY = [
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");
-
-const MAX_ROWS = 1000;
 
 export interface Page {
   meta: PageMeta;
@@ -76,7 +74,7 @@ const list = (items: string[]) => `<ul>${items.map((item) => `<li>${item}</li>`)
 const heading = (title: string) => `<span data-title>${escapeHTML(title)}</span>`;
 
 export const goalsSnapshot = (goals: Goal[]) =>
-  `<h2>Goals</h2>${list(
+  `<h1>Goals</h1>${list(
     goals.map(
       (goal) =>
         `<a href="/goal/${escapeHTML(goal.slug)}">${heading(goal.title)}</a> (${statusLabels[goal.status]}) ${formatRange(goal.firstDate, goal.lastDate)}<p>${escapeHTML(goal.description)}</p>`,
@@ -84,13 +82,16 @@ export const goalsSnapshot = (goals: Goal[]) =>
   )}`;
 
 const activityLine = (activity: Activity) =>
-  `${formatDate(activity.full_date)}: ${heading(activity.title)} (${escapeHTML(activity.format?.name ?? "")})`;
+  `${formatDate(activity.full_date)}: ${heading(activity.title)} (${escapeHTML(activity.format?.name ?? "")})${activity.status === "completed" ? "" : `, ${statusLabels[activity.status]}`}`;
 
 const timelineSnapshot = (activities: Activity[]) =>
-  `<h2>Timeline</h2>${list(activities.map(activityLine))}`;
+  `<h1>Timeline</h1>${list(activities.map(activityLine))}`;
+
+const recordSnapshot =
+  '<h1>CPD record</h1><p>This page needs JavaScript. The <a href="/timeline">timeline</a> lists all activities.</p>';
 
 const goalSnapshot = (goal: Goal, activities: Activity[]) =>
-  `<h2>${heading(goal.title)}</h2><p>${escapeHTML(goal.description)}</p>${list(
+  `<h1>${heading(goal.title)}</h1><p>${escapeHTML(goal.description)}</p>${list(
     activities.filter((activity) => activity.goal?.slug === goal.slug).map(activityLine),
   )}`;
 
@@ -105,17 +106,7 @@ function renderHeader(path: string): string {
   return header.replaceAll(/ style="[^"]*"/g, "");
 }
 
-async function fetchAllActivities(): Promise<Activity[]> {
-  const all: Activity[] = [];
-  let page: Activity[];
-  do {
-    page = await fetchActivities({}, all.length, MAX_ROWS);
-    all.push(...page);
-  } while (page.length > 0);
-  return all;
-}
-
-async function build(dist: string) {
+export async function build(dist: string) {
   const template = await Bun.file(`${dist}/index.html`).text();
   const [goals, activities, assets] = await Promise.all([
     fetchGoals(),
@@ -132,11 +123,12 @@ async function build(dist: string) {
 
   await write("index.html", goalsMeta, goalsSnapshot(goals), false);
   await write("timeline.html", timelineMeta, timelineSnapshot(activities));
+  await write("record.html", recordMeta, recordSnapshot);
   for (const goal of goals) {
     await write(`goal/${goal.slug}.html`, goalMeta(goal), goalSnapshot(goal, activities));
   }
 
-  const paths = ["/", "/timeline", ...goals.map((goal) => `/goal/${goal.slug}`)];
+  const paths = ["/", "/timeline", "/record", ...goals.map((goal) => `/goal/${goal.slug}`)];
   const urls = paths.map((path) => `<url><loc>${escapeHTML(site.url + path)}</loc></url>`).join("");
   await Bun.write(
     `${dist}/sitemap.xml`,

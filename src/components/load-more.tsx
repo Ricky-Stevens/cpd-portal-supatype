@@ -35,7 +35,7 @@ export function LoadMore({ pages }: { pages: Pages }) {
       <div ref={ref} className="h-1" />
       {pages.isFetchingNextPage && (
         <div className="flex justify-center py-6">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-ink border-t-transparent" />
         </div>
       )}
     </>

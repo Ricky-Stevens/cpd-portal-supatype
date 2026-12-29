@@ -1,15 +1,24 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import {
-  type Activity,
   activitiesPath,
-  activityYears,
   compareGoals,
-  countByMonth,
+  type Entry,
   fetchActivities,
+  fetchActivity,
   fetchGoals,
+  goalProgress,
   groupByMonth,
+  groupByMonthOf,
+  groupByType,
+  groupByYear,
+  matches,
+  periodOf,
+  periodStart,
   prefetch,
+  timelineFilter,
   toGoal,
+  topicsOf,
+  yearsOf,
 } from "./data";
 
 type Row = Parameters<typeof toGoal>[0];
@@ -24,14 +33,26 @@ const row = (slug: string, change: Partial<Row> = {}): Row => ({
   ...change,
 });
 
+type EntryRow = Row["activities"][number];
+
+const entry = (full_date: string, change: Partial<EntryRow> = {}): EntryRow => ({
+  id: full_date,
+  title: "A test activity",
+  status: "completed",
+  full_date,
+  tags: null,
+  format: null,
+  ...change,
+});
+
 const mixed = toGoal(
   row("mixed", {
     tags: ["aws", "aws", "security"],
     activities: [
-      { status: "completed", full_date: "2026-03-31" },
-      { status: "completed", full_date: "2024-12-31" },
-      { status: "in_progress", full_date: "2026-03-01" },
-      { status: "upcoming", full_date: "2027-01-01" },
+      entry("2026-03-31", { tags: ["ai", "ai"] }),
+      entry("2024-12-31"),
+      entry("2026-03-01", { status: "in_progress", format: { name: "Book" } }),
+      entry("2027-01-01", { status: "upcoming" }),
     ],
   }),
 );
@@ -39,7 +60,7 @@ const mixed = toGoal(
 describe("toGoal", () => {
   test("counts each status and finds the date range", () => {
     expect(mixed.counts).toEqual({ upcoming: 1, in_progress: 1, completed: 2 });
-    expect(mixed.percent).toBe(50);
+    expect(goalProgress(mixed)).toBe("2 of 4 activities completed");
     expect([mixed.firstDate, mixed.lastDate]).toEqual(["2024-12-31", "2027-01-01"]);
   });
 
@@ -48,15 +69,23 @@ describe("toGoal", () => {
     expect(toGoal(row("no-tags")).tags).toEqual([]);
   });
 
-  test("gives 0 percent for a goal without activities", () => {
-    expect(toGoal(row("empty")).percent).toBe(0);
+  test("sorts the activities by date", () => {
+    expect(mixed.activities.map((activity) => activity.full_date.slice(0, 7))).toEqual([
+      "2024-12",
+      "2026-03",
+      "2026-03",
+      "2027-01",
+    ]);
   });
 });
 
 test("compareGoals sorts by status, then by the newest last date", () => {
   const at = (slug: string, status: Row["status"], date?: string) =>
     toGoal(
-      row(slug, { status, activities: date ? [{ status: "completed", full_date: date }] : [] }),
+      row(slug, {
+        status,
+        activities: date ? [entry(date)] : [],
+      }),
     );
   const goals = [
     at("done", "completed", "2030-01-01"),
@@ -105,7 +134,7 @@ test("each page uses its early requests and sends no request two times", async (
     Object.assign(async () => Response.json([]), { preconnect: fetch.preconnect }),
   );
   prefetch("/timeline");
-  await Promise.all([fetchGoals(), fetchActivities({ status: "all", year: "all" })]);
+  await Promise.all([fetchGoals(), fetchActivities(timelineFilter(""))]);
   expect(request).toHaveBeenCalledTimes(2);
   prefetch("/goal/my-goal");
   await Promise.all([fetchGoals(), fetchActivities({ goal: "my-goal" })]);
@@ -113,22 +142,121 @@ test("each page uses its early requests and sends no request two times", async (
   request.mockRestore();
 });
 
-test("activityYears lists each year once, newest first", () => {
-  expect(activityYears([mixed, toGoal(row("empty"))])).toEqual([2027, 2026, 2024]);
+test("yearsOf lists each year once, newest first", () => {
+  expect(yearsOf(mixed.activities)).toEqual([2027, 2026, 2024]);
 });
 
-test("countByMonth counts all activities of a month with the selected status", () => {
-  expect(countByMonth([mixed], "all").get("2026-03")).toBe(2);
-  expect(countByMonth([mixed], "completed").get("2026-03")).toBe(1);
-  expect(countByMonth([mixed], "completed").has("2027-01")).toBe(false);
+test("matches applies the status, the type and the topic", () => {
+  const found = (search: string) =>
+    mixed.activities
+      .filter((activity) => matches(activity, timelineFilter(search)))
+      .map((activity) => activity.full_date);
+  expect(found("")).toEqual(["2024-12-31", "2026-03-31"]);
+  expect(found("?topic=ai")).toEqual(["2026-03-31"]);
+  expect(found("?status=in_progress&type=Book")).toEqual(["2026-03-01"]);
+  expect(found("?type=Webinar")).toEqual([]);
 });
+
+const totals = (groups: { key: string; items: unknown[] }[]) =>
+  groups.map(({ key, items }) => [key, items.length]);
 
 test("groupByMonth keeps the order of the list", () => {
-  const list = ["2026-03-31", "2026-03-01", "2025-12-31"].map(
-    (full_date) => ({ full_date }) as Activity,
-  );
-  expect(groupByMonth(list).map(([month, items]) => [month, items.length])).toEqual([
+  const list = ["2026-03-31", "2026-03-01", "2025-12-31"].map((full_date) => ({ full_date }));
+  expect(totals(groupByMonth(list))).toEqual([
     ["2026-03", 2],
     ["2025-12", 1],
   ]);
+});
+
+describe("record period", () => {
+  test("accepts the last 12 months, all years or one year", () => {
+    expect([periodOf(undefined), periodOf("all"), periodOf("2024")]).toEqual([
+      "recent",
+      "all",
+      2024,
+    ]);
+    expect([periodOf("24"), periodOf("0000"), periodOf("2024'")]).toEqual([null, null, null]);
+  });
+
+  test("starts one year ago, also after 29 February", () => {
+    expect(periodStart("recent", "2026-12-29")).toBe("2025-12-29");
+    expect(periodStart("recent", "2028-02-29")).toBe("2027-03-01");
+  });
+});
+
+test("the charts keep each empty month and year", () => {
+  const entries = [
+    { full_date: "2024-02-10" },
+    { full_date: "2024-02-11" },
+    { full_date: "2026-01-01" },
+  ];
+  expect(totals(groupByYear(entries))).toEqual([
+    ["2024", 2],
+    ["2025", 0],
+    ["2026", 1],
+  ]);
+  const months = totals(groupByMonthOf(entries, 2024, "2026-12-29"));
+  expect(months).toHaveLength(12);
+  expect(months.slice(0, 2)).toEqual([
+    ["2024-01", 0],
+    ["2024-02", 2],
+  ]);
+  const recent = totals(groupByMonthOf(entries, "recent", "2026-12-31"));
+  expect([recent[0]?.[0], recent.at(-1)?.[0]]).toEqual(["2025-12", "2026-12"]);
+});
+
+test("a chart without activities has no year", () => {
+  expect(groupByYear([])).toEqual([]);
+});
+
+test("groupByType and topicsOf put the largest group first and keep the total", () => {
+  const list = [..."abbbcc"].map((name) => ({ format: { name }, tags: [name, "all"] }));
+  expect(totals(groupByType([...list, { format: null, tags: [] }]))).toEqual([
+    ["b", 3],
+    ["c", 2],
+    ["a", 1],
+    ["Not set", 1],
+  ]);
+  expect(topicsOf(list as Entry[]).slice(0, 2)).toEqual([
+    ["all", 6],
+    ["b", 3],
+  ]);
+});
+
+test("timelineFilter reads the address and ignores wrong values", () => {
+  expect(timelineFilter("?status=upcoming&year=2024&type=E-book&topic=ai&activity=1")).toEqual({
+    status: "upcoming",
+    year: 2024,
+    type: "E-book",
+    topic: "ai",
+  });
+  const none = { status: "completed", year: "all", type: undefined, topic: undefined } as const;
+  expect(timelineFilter("")).toEqual(none);
+  expect(timelineFilter("?status=hidden&year=24)&type=")).toEqual(none);
+});
+
+test("a topic filter keeps a hostile text inside its quotes", () => {
+  const path = activitiesPath({ topic: 'a"},x\\' });
+  expect(new URLSearchParams(path.split("?")[1]).get("tags")).toBe('cs.{"a\\"},x\\\\"}');
+});
+
+test("a type filter keeps its text in one parameter and removes other rows", () => {
+  const path = activitiesPath({ type: "R&D,or=(id.gt.0)" });
+  const query = new URLSearchParams(path.split("?")[1]);
+  expect(query.get("format.name")).toBe("eq.R&D,or=(id.gt.0)");
+  expect(query.get("select")).toContain("format:activity_format!inner(");
+  expect(query.has("or")).toBe(false);
+});
+
+test("one activity has the same fields as an activity in the list", async () => {
+  const request = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json([]), { preconnect: fetch.preconnect }),
+  );
+  await fetchActivity("1").catch(() => undefined);
+  await fetchActivities({});
+  const [one, many] = request.mock.calls.map(([url]) =>
+    new URLSearchParams(String(url).split("?")[1]).get("select"),
+  );
+  request.mockRestore();
+  expect(one).toBe(String(many));
 });

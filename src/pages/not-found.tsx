@@ -1,14 +1,23 @@
+import { Link } from "wouter";
 import { usePageMeta } from "../lib/hooks";
 import { notFoundMeta } from "../site";
 
 export function NotFoundPage() {
   usePageMeta(notFoundMeta);
   return (
-    <div className="flex h-screen items-center justify-center font-[system-ui] text-black dark:text-stone-900">
-      <h2 className="mr-5 border-r border-current/30 py-0 pr-[23px] text-2xl leading-[49px] font-medium">
-        404
-      </h2>
-      <p className="text-sm leading-[49px]">This page could not be found.</p>
+    <div className="pt-24 text-center sm:pt-40">
+      <h1 className="text-title">This page does not exist</h1>
+      <p className="mt-4 text-muted">
+        Go to the{" "}
+        <Link href="/" className="text-ink underline decoration-edge underline-offset-4">
+          goals
+        </Link>{" "}
+        or the{" "}
+        <Link href="/timeline" className="text-ink underline decoration-edge underline-offset-4">
+          timeline
+        </Link>
+        .
+      </p>
     </div>
   );
 }

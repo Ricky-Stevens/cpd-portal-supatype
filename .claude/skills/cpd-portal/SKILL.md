@@ -39,24 +39,54 @@ Each edit is public at once.
 
 Leave `notes` and `references` empty (`null`) when there is no content.
 
+The site shows `upcoming` as "Planned". For a planned activity, `full_date` is the day on which the user plans to do it.
+Ask for that day. Do not use the date of today because the user gave no date.
+
+When the user completes a planned activity, set `status` to `completed`, set `full_date` to the day of the work, and ask
+for notes and a link. Do this for each activity. Do not give one date to a full list.
+
 ## Tags
 
 - Use lowercase, no duplicates, 50 characters or less, and 20 tags or less. Two to five is usual.
 - Use a tag that exists before you make a new one. An update replaces the full list.
 
-Usual tags: ai, ai & ml, apis, architecture, architecture & design, broad learning, cloud & infrastructure,
-conceptual thinking, data & databases, data engineering, databases, deep skills, distributed systems,
-frontend & frameworks, infrastructure, languages, leadership & management, networking & protocols, performance,
-privacy & security, professional development, programming, research, security, soft skills, testing & quality,
-web platform.
+Usual tags: ai, apis, architecture, broad learning, conceptual thinking, data, data engineering, databases,
+deep skills, distributed systems, frontend & frameworks, infrastructure, languages, leadership, machine learning,
+management, networking & protocols, performance, privacy, professional development, programming, research, security,
+soft skills, testing & quality, web platform.
 
 ## Notes
 
 When the user gives rough notes, write a Markdown bullet list of the key learnings:
 
 - Put the learning in bold. Then say in plain text why it is important.
+- Ask what the user changed in their work because of it. Add the answer as the last bullet.
 - Use only facts from the notes or the source. Do not invent a learning.
 - Write no heading, no summary and no action items.
+
+## Evidence
+
+- A public certificate: add its link to `references`.
+- A private certificate: write "Certificate held" as the last line of `notes`. Do not upload it and do not give its number.
+- Own work, for example a prototype: write in `notes` what the user made. Add a link only when it is public.
+
+## Review
+
+When the user asks for a review, or before an audit, list these records. Then go through them with the user, five at a time:
+
+1. Planned activities with a date in the past. Ask: done, new date, or hide?
+2. Completed activities with no `notes`. Ask what the user learned. When the user does not remember, leave it empty.
+3. Completed activities with no `references`, but not books or own work.
+4. Two activities with the same title, or many with the same date.
+5. Periods of 3 months or more with no completed activity. Ask for work that is not in the record.
+6. Links in `references` that do not open. Use the copy on web.archive.org when it shows the same page.
+
+Only the user knows what they did. Do not guess a date, a learning or a source.
+
+## Export
+
+When the user asks for a CSV file or a spreadsheet, read all records with `list_records` (100 for each call). Use one row for
+each activity: date, title, type, goal, status, notes, references. The `/record` page prints to PDF.
 
 ## Remove a record
 

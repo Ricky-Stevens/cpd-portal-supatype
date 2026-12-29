@@ -1,136 +1,94 @@
 import { Link } from "wouter";
 import { ActivityBlade } from "../components/activity-blade";
 import { ActivityCard, ActivityRow } from "../components/activity-items";
-import { StatusBadge, Tags } from "../components/badges";
-import { CountUp } from "../components/count-up";
+import { DotStrip } from "../components/dot-chart";
+import { TITLE_TRANSITION } from "../components/goal-items";
 import { Icon } from "../components/icons";
 import { LoadMore, nextPageLoader } from "../components/load-more";
 import { LoadError, Spinner } from "../components/messages";
+import { Topics } from "../components/topics";
 import { ViewToggle } from "../components/view-toggle";
-import { activityCount, type Goal } from "../data";
-import { cn } from "../lib/cn";
+import { type Goal, goalProgress } from "../data";
 import { formatRange } from "../lib/dates";
 import { usePageMeta, useViewMode } from "../lib/hooks";
-import { tones } from "../lib/status";
+import { statusLabels } from "../lib/status";
 import { useActivities, useGoals } from "../queries";
 import { goalMeta } from "../site";
 import { NotFoundPage } from "./not-found";
 
 export function GoalPage({ slug }: { slug: string }) {
-  const viewMode = useViewMode();
-  const goals = useGoals();
-  const activities = useActivities({ goal: slug });
-  const goal = goals.data?.find((item) => item.slug === slug);
+  const { data, isPending, refetch } = useGoals();
+  const goal = data?.find((item) => item.slug === slug);
+  if (isPending) return <Spinner />;
+  if (!data) return <LoadError onRetry={refetch} />;
+  return goal ? <GoalDetail goal={goal} /> : <NotFoundPage />;
+}
 
-  if (goals.isPending || activities.isPending) return <Spinner />;
-  if (!goals.data || !activities.data) {
-    return (
-      <LoadError
-        onRetry={() => {
-          goals.refetch();
-          activities.refetch();
-        }}
-      />
-    );
-  }
-  if (!goal) return <NotFoundPage />;
-
+function GoalDetail({ goal }: { goal: Goal }) {
+  usePageMeta(goalMeta(goal));
+  const facts = [
+    statusLabels[goal.status],
+    goalProgress(goal),
+    formatRange(goal.firstDate, goal.lastDate),
+  ];
   return (
     <>
-      <GoalHead goal={goal} />
-      <Link
-        href="/"
-        className="mb-4 flex w-fit items-center gap-1 text-sm text-stone-400 transition hover:text-amber-600"
-      >
-        <Icon name="chevronLeft" className="h-4 w-4" />
-        Back to goals
-      </Link>
-
-      <GoalSummary goal={goal} />
-
-      <div className="mt-4 flex items-center justify-between">
-        <p className="text-sm text-stone-400">{activityCount(goal.activities.length)}</p>
-        <div className="hidden sm:block">
-          <ViewToggle />
+      <div className="pt-6 sm:pt-10">
+        <Link
+          href="/"
+          className="-ml-1 inline-flex h-8 items-center gap-1 text-sm text-muted transition-colors hover:text-ink print:hidden"
+        >
+          <Icon name="chevronLeft" className="h-4 w-4" />
+          All goals
+        </Link>
+        <h1
+          className="mt-3 w-fit max-w-[26ch] text-title"
+          style={{ viewTransitionName: TITLE_TRANSITION }}
+        >
+          {goal.title}
+        </h1>
+        <p className="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted">{goal.description}</p>
+        <div className="mt-7 max-w-3xl">
+          <DotStrip entries={goal.activities} />
+        </div>
+        <p className="mt-4 text-ink">{facts.filter(Boolean).join(" · ")}</p>
+        <div className="mt-5">
+          <Topics topics={goal.tags} />
         </div>
       </div>
-
-      {viewMode === "rows" ? (
-        <div className="mt-2 flex flex-col gap-0 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white/80 shadow-sm">
-          {activities.data.map((activity, index) => (
-            <ActivityRow key={activity.id} activity={activity} index={index} showGoal={false} />
-          ))}
-        </div>
-      ) : (
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {activities.data.map((activity, index) => (
-            <ActivityCard key={activity.id} activity={activity} index={index} showGoal={false} />
-          ))}
-        </div>
-      )}
-
-      <LoadMore pages={activities} />
-      <ActivityBlade activities={activities.data} loadMore={nextPageLoader(activities)} />
+      <GoalActivities slug={goal.slug} />
     </>
   );
 }
 
-function GoalHead({ goal }: { goal: Goal }) {
-  usePageMeta(goalMeta(goal));
-  return null;
-}
-
-function GoalSummary({ goal }: { goal: Goal }) {
+function GoalActivities({ slug }: { slug: string }) {
+  const viewMode = useViewMode();
+  const activities = useActivities({ goal: slug });
+  if (activities.isPending) return <Spinner />;
+  if (!activities.data) return <LoadError onRetry={activities.refetch} />;
   return (
-    <div
-      className={cn(
-        "rounded-xl border bg-white/80 p-4 shadow-sm backdrop-blur-sm sm:p-6",
-        tones[goal.status].panel,
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-xl font-bold text-stone-900 sm:text-2xl">{goal.title}</h2>
-        <StatusBadge status={goal.status} />
+    <>
+      <div className="mt-12 mb-4 flex min-h-10 items-center justify-between">
+        <h2 className="text-lg font-semibold tracking-tight">Activities</h2>
+        <ViewToggle />
       </div>
-      {goal.firstDate && (
-        <p className="mt-1 text-xs text-stone-400">{formatRange(goal.firstDate, goal.lastDate)}</p>
-      )}
-      <p className="mt-2 text-sm text-stone-600 sm:text-base">{goal.description}</p>
-
-      {goal.tags.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <Tags tags={goal.tags} size="px-2.5 text-xs" />
+      {activities.data.length === 0 && <p className="text-muted">No activities yet</p>}
+      {activities.data.length > 0 && viewMode === "rows" && (
+        <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+          {activities.data.map((activity) => (
+            <ActivityRow key={activity.id} activity={activity} showGoal={false} />
+          ))}
         </div>
       )}
-
-      {goal.activities.length > 0 && (
-        <div className="mt-4 flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-500"
-              style={{ width: `${goal.percent}%` }}
-            />
-          </div>
-          <span className="text-xs font-medium tabular-nums text-stone-500">{goal.percent}%</span>
+      {viewMode === "grid" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {activities.data.map((activity) => (
+            <ActivityCard key={activity.id} activity={activity} showGoal={false} />
+          ))}
         </div>
       )}
-
-      <div className="mt-4 flex gap-3">
-        <Stat label="Upcoming" value={goal.counts.upcoming} color="bg-orange-50 text-orange-600" />
-        <Stat label="In Progress" value={goal.counts.in_progress} color="bg-sky-50 text-sky-600" />
-        <Stat label="Done" value={goal.counts.completed} color="bg-emerald-50 text-emerald-600" />
-      </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, color }: { label: string; value: number; color: string }) {
-  return (
-    <div className={cn("rounded-lg px-3 py-2 text-center", color)}>
-      <p className="text-lg font-bold">
-        <CountUp to={value} duration={1.2} />
-      </p>
-      <p className="text-xs opacity-70">{label}</p>
-    </div>
+      <LoadMore pages={activities} />
+      <ActivityBlade activities={activities.data} loadMore={nextPageLoader(activities)} />
+    </>
   );
 }

@@ -1,7 +1,11 @@
-import { goalMeta, goalsMeta, timelineMeta } from "../src/site";
+import type { Goal } from "../src/data";
+import { goalMeta, goalsMeta, recordMeta, timelineMeta } from "../src/site";
 
-const base = process.argv[2]?.replace(/\/$/, "");
-if (!base) throw new Error("Usage: bun run check:live https://<project>.supatype.io");
+const [address, ...hiddenIds] = process.argv.slice(2);
+if (!address) {
+  throw new Error("Usage: bun run check:live https://<project>.supatype.io [hidden record id]...");
+}
+const base = address.replace(/\/$/, "");
 
 const { anonKey } = await fetch(`${base}/supatype-env.json`).then((response) => response.json());
 const nobody = "00000000-0000-0000-0000-000000000000";
@@ -48,6 +52,13 @@ for (const model of ["goal", "activity"]) {
   report(`${model}: no hidden row is readable`, text.trim() === "[]", text.slice(0, 200));
 }
 
+for (const id of hiddenIds) {
+  const [goal, activity] = await Promise.all([
+    api(`/rest/v1/goal?select=id&id=eq.${id}`),
+    api(`/rest/v1/activity?select=id&id=eq.${id}`),
+  ]);
+  report(`${id}: not public`, goal.text === "[]" && activity.text === "[]");
+}
 const orphans = await api("/rest/v1/activity?select=id,goal(id)&goal=is.null");
 report("activity: no row of a hidden goal is readable", orphans.text === "[]", orphans.text);
 
@@ -109,14 +120,22 @@ const live = new Set(
   [...goals, ...activities].map((row: { title: string }) => Bun.escapeHTML(row.title)),
 );
 
-for (const meta of [goalsMeta, timelineMeta, ...goals.slice(0, 1).map(goalMeta)]) {
+for (const meta of [goalsMeta, timelineMeta, recordMeta, ...goals.slice(0, 1).map(goalMeta)]) {
   const html = await fetch(base + meta.path).then((response) => response.text());
   const title = `<title>${Bun.escapeHTML(meta.title)}</title>`;
   const titles = [...html.matchAll(/<span data-title>(.*?)<\/span>/g)].map((match) => match[1]);
   const stale = titles.filter((text) => !live.has(text ?? ""));
   report(`${meta.path}: own title`, html.includes(title));
   report(`${meta.path}: content security policy`, html.includes("default-src 'none'"));
-  report(`${meta.path}: static text is current`, stale.length === 0, `run a refresh: ${stale}`);
+  report(`${meta.path}: static titles are current`, stale.length === 0, `run a refresh: ${stale}`);
 }
+
+const home = await fetch(base).then((response) => response.text());
+const old = goals.filter((goal: Goal) => !home.includes(Bun.escapeHTML(goal.description)));
+report(
+  "static descriptions are current",
+  old.length === 0,
+  old.map((goal: Goal) => goal.slug),
+);
 
 if (failures > 0) process.exit(1);

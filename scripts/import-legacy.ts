@@ -74,7 +74,7 @@ function connect(variable: string): SQL {
 
 if (import.meta.main) {
   const source = connect("TEMP_SUPABASE_DSN");
-  const target = connect("SUPATYPE_DSN");
+  const target = connect("REMOTE_SUPATYPE_DSN");
   try {
     console.log("Imported and verified:", await importAll(source, target));
   } finally {
