@@ -3,7 +3,7 @@ export interface Point {
   y: number;
 }
 
-export interface DotLayout {
+interface DotLayout {
   height: number;
   radius: number;
   dots: Point[][];

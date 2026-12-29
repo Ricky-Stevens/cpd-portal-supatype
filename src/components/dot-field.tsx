@@ -118,7 +118,6 @@ export function DotField({ done, period }: { done: Entry[]; period: Period }) {
         height={isNarrow ? 260 : 300}
         label={label}
         lit={lit ?? undefined}
-        scatter
         onOpen={(id) => navigate(withParam("activity", id), { state: { openedHere: true } })}
       />
       <div className="mt-6 flex flex-wrap items-center gap-2 print:hidden">

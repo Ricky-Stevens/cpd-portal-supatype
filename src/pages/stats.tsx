@@ -121,6 +121,10 @@ function ReportPanel({ period, goals }: { period: Period; goals: Goal[] }) {
     ["Last 3 years", "3 years", lastYears(3)],
     ["All years", "All", rangeOf("all", first, now)],
   ];
+  const isSame = (a: Range, b: Range) => a.from === b.from && a.to === b.to;
+  const distinct = presets.filter(
+    ([, , preset], index) => presets.findIndex(([, , other]) => isSame(other, preset)) === index,
+  );
 
   return (
     <section className="mt-4 print:mt-0">
@@ -134,9 +138,9 @@ function ReportPanel({ period, goals }: { period: Period; goals: Goal[] }) {
           <div className="-m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1">
             <Segmented
               label="Report period"
-              options={presets.map(([label, short, preset]) => ({
+              options={distinct.map(([label, short, preset]) => ({
                 label,
-                active: preset.from === from && preset.to === to,
+                active: isSame(preset, range),
                 select: () => setPicked(preset),
                 content: (
                   <>

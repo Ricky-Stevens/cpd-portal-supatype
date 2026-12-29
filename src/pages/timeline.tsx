@@ -117,14 +117,13 @@ export function TimelinePage() {
           {isNarrowed && (
             <button
               type="button"
-              onClick={() =>
+              onClick={(event) => {
+                event.currentTarget.parentElement?.querySelector("button")?.focus();
                 navigate(
                   filter.status === "completed" ? "/timeline" : `/timeline?status=${filter.status}`,
-                  {
-                    replace: true,
-                  },
-                )
-              }
+                  { replace: true },
+                );
+              }}
               className="fade-in h-10 rounded-full px-3 text-sm font-medium text-muted transition-colors hover:text-ink"
             >
               Clear all
@@ -207,7 +206,7 @@ function Months({ filter, totals }: { filter: TimelineFilter; totals: { full_dat
         <button
           type="button"
           onClick={jump}
-          className="fade-in fixed bottom-6 left-1/2 z-20 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-canvas shadow-xl transition-opacity hover:opacity-85 print:hidden"
+          className="fade-in fixed bottom-6 left-1/2 z-20 flex h-10 -translate-x-1/2 items-center whitespace-nowrap gap-2 rounded-full bg-ink px-4 text-sm font-medium text-canvas shadow-xl transition-opacity hover:opacity-85 print:hidden"
         >
           <Icon name="clock" className="h-4 w-4" />
           {jumpMonth === thisMonth ? "Jump to this month" : "Jump to latest month"}

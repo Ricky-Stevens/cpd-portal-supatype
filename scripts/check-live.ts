@@ -92,6 +92,8 @@ await isOff(
 await isOff("GraphQL off", 501, api("/graphql/v1", "POST", { query: "{ __typename }" }));
 await isOff("storage off", 503, api("/storage/v1/bucket"));
 
+await isDenied("app MCP needs a sign-in", api("/mcp/v1", "POST", {}));
+
 const settings = (await api("/auth/v1/settings")).json();
 report("sign-up off", settings.disable_signup === true, settings.disable_signup);
 

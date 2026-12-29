@@ -1,7 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
 
-export interface Option {
+interface Option {
   label: string;
   active: boolean;
   select: () => void;

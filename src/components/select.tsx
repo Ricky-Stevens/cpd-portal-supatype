@@ -11,7 +11,7 @@ const HEIGHTS = { min: 180, max: 400 };
 const PAGE = 8;
 const TYPING_PAUSE = 700;
 
-export interface Choice {
+interface Choice {
   value: string | undefined;
   label: string;
   count: number;

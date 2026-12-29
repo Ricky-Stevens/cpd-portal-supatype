@@ -2,7 +2,7 @@ export const site = {
   owner: "Ricky Stevens",
   intro:
     "I'm Ricky Stevens. This is what I'm working on, what comes next and what I've found out so far.",
-  url: "https://www.ricky-stevens.com",
+  url: new URL("https://www.ricky-stevens.com").origin,
   github: "https://github.com/Ricky-Stevens",
   linkedin: "https://www.linkedin.com/in/rickysstevens/",
 };

@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "scripts", "schema", "*.ts"]
+  "include": ["src", "scripts", "schema", "seeds", "supatype/generated/seed.ts", "*.ts"]
 }

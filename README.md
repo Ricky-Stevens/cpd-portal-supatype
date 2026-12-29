@@ -16,11 +16,11 @@ Live site: [www.ricky-stevens.com](https://www.ricky-stevens.com)
 ## How it works
 
 ```
-AI client ── Supatype MCP (your Supatype login) ──► Postgres: goal, activity, activity_format
+AI client ── app MCP (your user, role owner) ──► Postgres: goal, activity, activity_format
 Visitor ──── static site ── GET /rest/v1 (public key, read only) ──► Postgres
 ```
 
-- [Supatype](https://supatype.com) supplies the database, the access rules, the REST API, the MCP server and the hosting.
+- The site is proudly built with [Supatype](https://supatype.com). It supplies the database, the access rules, the REST API, the MCP server and the hosting.
 - `schema/index.ts` defines the tables, the limits and the access rules.
 - The site is a React app that Vite builds. It reads live data, so an edit is visible after a reload.
 - The build also writes one HTML file for each page. Link previews read this static text.
@@ -28,25 +28,43 @@ Visitor ──── static site ── GET /rest/v1 (public key, read only) ─
 
 ## Make your own portal
 
-You need [Bun](https://bun.sh) 1.3 or later, Node.js 24 and a Supatype account.
+You need [Bun](https://bun.sh) 1.3 or later, Node.js 24 or later and a Supatype account.
 
 1. Fork this repository and run `bun install`.
 2. Create a project in Supatype.
 3. Run `bunx supatype login`, then `bunx supatype link`.
-4. Open the project in Supatype Studio one time. The MCP server acts as this user.
-5. Change your name, your address, your links and the introduction in `src/site.ts`.
-6. Run `bun run deploy`. It pushes the schema, builds the site and publishes it.
-7. Run `bun run check:live https://<project>.supatype.io`. Each line must show `pass`.
-8. Run `bunx supatype logout`.
+4. Change your name, your address, your links and the introduction in `src/site.ts`. Replace `public/favicon.png`.
+   If you have no domain, set `url` to `https://<project>.supatype.io`. The site sends each visitor to the address in `url`.
+5. Run `bun run deploy`. It pushes the schema, builds the site and publishes it.
+6. Run `bunx supatype seed --env production`. It adds the activity types in `seeds/01-formats.ts`, such as Book and Webinar.
+   Each activity needs a type. Change the list first if you want other types.
+7. In Supatype Studio, open **Authentication > Users** and create your user. Use a long, unique password.
+8. In Studio, open **Database > SQL Runner** and run this statement with the email address of your user.
+   It confirms the address and gives your user the role `owner`. Only this role can write.
 
-`scripts/import-legacy.ts` moved the data from the old portal. A new portal does not need it.
+   ```sql
+   update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role": "owner"}',
+       email_confirmed_at = coalesce(email_confirmed_at, now())
+   where email = 'you@example.com';
+   ```
+
+9. Run `bun run check:live https://<project>.supatype.io`. Each line must show `pass`.
+10. Run `bunx supatype logout`.
+
+### Use your own domain
+
+1. Run `bunx supatype domains add www.example.com`. Add the DNS records that it shows.
+2. When the domain is active, set `url` in `src/site.ts` to the new address and run `bun run refresh`.
+3. If a firewall or a bot filter protects the domain, let `/mcp/v1`, `/auth/v1/` and `/.well-known/oauth-` through.
+   Your AI client needs these addresses.
 
 ## Edit the content
 
-Connect your AI client to the MCP server of the project:
+Connect your AI client to the app MCP and sign in as your user. It also answers on a custom domain:
 
 ```bash
-claude mcp add --transport http cpd-portal https://<project>.supatype.io/mcp
+claude mcp add --transport http cpd-portal https://<project>.supatype.io/mcp/v1
 ```
 
 Then ask in plain words: "Add yesterday's AWS webinar to my cloud goal."
@@ -70,7 +88,7 @@ After you add a goal, or change, hide or delete a title or a goal description, r
 ## Security
 
 - The public key is in the site. It can only read rows that are not hidden.
-- Sign-up, file storage and open realtime channels are off.
+- Only a signed-in user with the role `owner` can write. Sign-up, file storage and open realtime channels are off.
 - The public key can also read the query statistics and call the GraphQL function of the database. Supatype controls these two.
   The statistics hold no content, and the GraphQL function obeys the same access rules.
 - Each page has a content security policy. The site loads nothing from other hosts.
@@ -79,8 +97,8 @@ After you add a goal, or change, hide or delete a title or a goal description, r
 **Protect your content from prompt injection.** A web page or a document can contain instructions for your AI client.
 
 - Use a client that has no shell access for daily edits.
-- Use the MCP server of the project, not the platform server. The platform server can change the schema and the site.
-- Keep the tools `create_record`, `update_record` and `delete_record` on "ask".
+- Use the app MCP (`/mcp/v1`), not the platform server. The platform server can change the schema and the site.
+- Keep the create and update tools on "ask". The app MCP has no delete tool.
 - Run `bunx supatype logout` after each deploy.
 - Set a spend limit in Supatype. The public API has no documented request limit.
 

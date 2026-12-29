@@ -14,6 +14,7 @@ import { StatsPage } from "./pages/stats";
 import { TimelinePage } from "./pages/timeline";
 import { goalsMeta, type PageMeta, site, timelineMeta } from "./site";
 import { useStore } from "./store";
+import supatypeIcon from "./supatype.svg";
 
 const CommandPalette = lazy(() =>
   import("./components/command-palette").then((m) => ({ default: m.CommandPalette })),
@@ -95,8 +96,18 @@ function App() {
           </ErrorBoundary>
         </main>
         <footer className="border-t border-line bg-canvas print:hidden">
-          <div className="mx-auto flex max-w-[76rem] items-center justify-between px-4 py-5 text-sm text-muted sm:px-8">
+          <div className="mx-auto flex max-w-[76rem] flex-wrap items-center justify-between gap-x-6 px-4 py-5 text-sm text-muted sm:px-8">
             <p>Built by {site.owner}</p>
+            <a
+              href="https://supatype.com"
+              target="_blank"
+              rel="noopener"
+              className="flex h-10 items-center gap-1.5 transition-colors hover:text-ink max-sm:order-last max-sm:w-full"
+            >
+              Proudly built with
+              <img src={supatypeIcon} width={20} height={18} alt="" className="ml-0.5" />
+              <span className="font-semibold text-ink">Supatype</span>
+            </a>
             <div className="-mr-2 flex">
               <SocialLinks />
             </div>

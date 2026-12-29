@@ -14,7 +14,6 @@ interface DotChartProps<T extends ChartEntry> {
   height: number;
   label: (group: Group<T>) => ReactNode;
   lit?: ((entry: T) => boolean) | undefined;
-  scatter?: boolean;
   onOpen?: (id: string) => void;
 }
 
@@ -29,7 +28,6 @@ export function DotChart<T extends ChartEntry>({
   height,
   label,
   lit,
-  scatter = false,
   onOpen,
 }: DotChartProps<T>) {
   const [ref, width] = useWidth();
@@ -79,7 +77,6 @@ export function DotChart<T extends ChartEntry>({
               points={chart.points}
               radius={chart.radius}
               lit={lit as ((entry: ChartEntry) => boolean) | undefined}
-              scatter={scatter}
               width={width}
               height={chart.height}
             />
@@ -144,14 +141,13 @@ interface DotsProps {
   points: Map<string, Point>;
   radius: number;
   lit: ((entry: ChartEntry) => boolean) | undefined;
-  scatter: boolean;
   width: number;
   height: number;
 }
 
 const Dots = memo(function Dots(props: DotsProps) {
-  const { entries, points, radius, lit, scatter, width, height } = props;
-  const [isLoose, setIsLoose] = useState(scatter && !hasGathered);
+  const { entries, points, radius, lit, width, height } = props;
+  const [isLoose, setIsLoose] = useState(!hasGathered);
 
   useEffect(() => {
     if (!isLoose) return;
