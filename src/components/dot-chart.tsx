@@ -182,23 +182,6 @@ const Dots = memo(function Dots(props: DotsProps) {
   });
 });
 
-export function DotStrip({ entries }: { entries: Pick<Entry, "id" | "status" | "full_date">[] }) {
-  return (
-    <span aria-hidden="true" className="flex flex-wrap gap-[3px]">
-      {entries.map(({ id, status, full_date }) => (
-        <span
-          key={id}
-          className={cn(
-            "h-2 w-2 rounded-full [print-color-adjust:exact]",
-            status !== "completed" && "border-[1.5px] border-edge",
-          )}
-          style={status === "completed" ? { background: rampColor(recency(full_date)) } : undefined}
-        />
-      ))}
-    </span>
-  );
-}
-
 export function RampKey() {
   return (
     <p className="flex items-center gap-2 text-sm text-muted">

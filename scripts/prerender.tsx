@@ -5,8 +5,8 @@ import { Router } from "wouter";
 import { Header } from "../src/components/header";
 import { type Activity, fetchAllActivities, fetchGoals, type Goal } from "../src/data";
 import { formatDate, formatRange } from "../src/lib/dates";
-import { statusLabels } from "../src/lib/status";
-import { goalMeta, goalsMeta, type PageMeta, recordMeta, site, timelineMeta } from "../src/site";
+import { goalLabels, statusLabels } from "../src/lib/status";
+import { goalMeta, goalsMeta, type PageMeta, site, statsMeta, timelineMeta } from "../src/site";
 
 const POLICY = [
   "default-src 'none'",
@@ -74,10 +74,10 @@ const list = (items: string[]) => `<ul>${items.map((item) => `<li>${item}</li>`)
 const heading = (title: string) => `<span data-title>${escapeHTML(title)}</span>`;
 
 export const goalsSnapshot = (goals: Goal[]) =>
-  `<h1>Goals</h1>${list(
+  `<h1>Goals</h1><p>${escapeHTML(site.intro)}</p>${list(
     goals.map(
       (goal) =>
-        `<a href="/goal/${escapeHTML(goal.slug)}">${heading(goal.title)}</a> (${statusLabels[goal.status]}) ${formatRange(goal.firstDate, goal.lastDate)}<p>${escapeHTML(goal.description)}</p>`,
+        `<a href="/goal/${escapeHTML(goal.slug)}">${heading(goal.title)}</a> (${goalLabels[goal.status]}) ${formatRange(goal.firstDate, goal.lastDate)}<p>${escapeHTML(goal.description)}</p>`,
     ),
   )}`;
 
@@ -87,8 +87,8 @@ const activityLine = (activity: Activity) =>
 const timelineSnapshot = (activities: Activity[]) =>
   `<h1>Timeline</h1>${list(activities.map(activityLine))}`;
 
-const recordSnapshot =
-  '<h1>CPD record</h1><p>This page needs JavaScript. The <a href="/timeline">timeline</a> lists all activities.</p>';
+const statsSnapshot =
+  '<h1>Stats</h1><p>This page needs JavaScript. The <a href="/timeline">timeline</a> lists all activities.</p>';
 
 const goalSnapshot = (goal: Goal, activities: Activity[]) =>
   `<h1>${heading(goal.title)}</h1><p>${escapeHTML(goal.description)}</p>${list(
@@ -123,22 +123,12 @@ export async function build(dist: string) {
 
   await write("index.html", goalsMeta, goalsSnapshot(goals), false);
   await write("timeline.html", timelineMeta, timelineSnapshot(activities));
-  await write("record.html", recordMeta, recordSnapshot);
+  await write("stats.html", statsMeta, statsSnapshot);
   for (const goal of goals) {
     await write(`goal/${goal.slug}.html`, goalMeta(goal), goalSnapshot(goal, activities));
   }
 
-  const paths = ["/", "/timeline", "/record", ...goals.map((goal) => `/goal/${goal.slug}`)];
-  const urls = paths.map((path) => `<url><loc>${escapeHTML(site.url + path)}</loc></url>`).join("");
-  await Bun.write(
-    `${dist}/sitemap.xml`,
-    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
-  );
-  await Bun.write(
-    `${dist}/robots.txt`,
-    `User-agent: *\nAllow: /\nSitemap: ${site.url}/sitemap.xml\n`,
-  );
-  console.log(`Prerendered ${paths.length} pages`);
+  console.log(`Prerendered ${goals.length + 3} pages`);
 }
 
 if (import.meta.main) await build("dist");

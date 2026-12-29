@@ -1,5 +1,5 @@
 import type { Goal } from "../src/data";
-import { goalMeta, goalsMeta, recordMeta, timelineMeta } from "../src/site";
+import { goalMeta, goalsMeta, statsMeta, timelineMeta } from "../src/site";
 
 const [address, ...hiddenIds] = process.argv.slice(2);
 if (!address) {
@@ -120,7 +120,7 @@ const live = new Set(
   [...goals, ...activities].map((row: { title: string }) => Bun.escapeHTML(row.title)),
 );
 
-for (const meta of [goalsMeta, timelineMeta, recordMeta, ...goals.slice(0, 1).map(goalMeta)]) {
+for (const meta of [goalsMeta, timelineMeta, statsMeta, ...goals.slice(0, 1).map(goalMeta)]) {
   const html = await fetch(base + meta.path).then((response) => response.text());
   const title = `<title>${Bun.escapeHTML(meta.title)}</title>`;
   const titles = [...html.matchAll(/<span data-title>(.*?)<\/span>/g)].map((match) => match[1]);

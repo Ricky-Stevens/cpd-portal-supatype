@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { nextPageLoader } from "../components/load-more";
+import { startsAWord } from "../components/select";
 import { currentMonth, formatMonth, formatRange, formatSpan } from "./dates";
 import { layoutColumns, layoutRows, nearest } from "./dot-layout";
-import { splitLinks } from "./links";
+import { shortLink, splitLinks } from "./links";
 import { recency } from "./ramp";
-import { stripMarkdown } from "./strip-markdown";
+import { finding, shorten, stripMarkdown, summary } from "./strip-markdown";
 
 test("dates do not move with the time zone of the visitor", () => {
   expect(formatRange("2026-01-01", "2026-12-31")).toBe("01 Jan 2026 — 31 Dec 2026");
@@ -102,4 +103,37 @@ test("recency goes from 0 for ten years ago to 1 for now", () => {
   expect(recency("2010-01-01", now)).toBe(0);
   expect(recency("2026-12-29", now)).toBe(1);
   expect(recency("2021-12-29", now)).toBeCloseTo(0.5, 2);
+});
+
+test("finding reads only a bold text at the start of the notes", () => {
+  expect(finding("- **`Wasm` starts\nfast.** A no-op took 5.6 ms.")).toBe("Wasm starts fast.");
+  expect(finding("**Audits matter.**")).toBe("Audits matter.");
+  expect(finding("Some text with **bold** in it")).toBeUndefined();
+  expect(finding(null)).toBeUndefined();
+});
+
+test("startsAWord finds the start of each word in a filter option", () => {
+  expect(startsAWord("machine learning", "Learn")).toBe(true);
+  expect(startsAWord("machine learning", "earning")).toBe(false);
+  expect(startsAWord("machine learning", "")).toBe(true);
+});
+
+test("summary gives the finding, or complete sentences from the notes", () => {
+  expect(summary("- **A find** and more text")).toBe("A find.");
+  expect(summary("- First point\n- Second point!")).toBe("First point. Second point!");
+});
+
+test("shorten stops at the end of a sentence", () => {
+  const sentence = `${"word ".repeat(30)}end.`;
+  expect(shorten(sentence)).toBe(sentence);
+  expect(shorten(`${sentence} ${sentence}`)).toBe(sentence);
+  const long = `${"word ".repeat(80)}end.`;
+  expect(shorten(`${long} ${sentence}`)).toBe(long);
+});
+
+test("shortLink keeps the page address and marks an archived copy", () => {
+  expect(shortLink("https://www.bcs.org/events/")).toBe("bcs.org/events/");
+  expect(shortLink("https://web.archive.org/web/20210415/https://www.bcs.org/events/")).toBe(
+    "bcs.org/events/ (archived copy)",
+  );
 });

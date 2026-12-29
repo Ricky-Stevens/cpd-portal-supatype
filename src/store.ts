@@ -13,13 +13,12 @@ export const useStore = create<State>()(
   persist(
     (): State => ({
       viewMode: "grid",
-      theme: "light",
+      theme: "dark",
       goalStatus: "all",
       paletteOpen: false,
     }),
     {
-      name: "cpd-ui-store",
-      version: 1,
+      name: "cpd-ui",
       partialize: ({ viewMode, theme }) => ({ viewMode, theme }),
     },
   ),

@@ -82,8 +82,8 @@ test("the build writes each page with the real header and no inline style", asyn
   request.mockRestore();
 
   const read = (file: string) => Bun.file(`${dist}/${file}`).text();
-  const [home, timeline, detail, sitemap] = await Promise.all(
-    ["index.html", "timeline.html", "goal/my-goal.html", "sitemap.xml"].map(read),
+  const [home, timeline, detail] = await Promise.all(
+    ["index.html", "timeline.html", "goal/my-goal.html"].map(read),
   );
   await rm(dist, { recursive: true });
   for (const page of [home, timeline, detail]) {
@@ -94,5 +94,4 @@ test("the build writes each page with the real header and no inline style", asyn
   expect(timeline).toContain("02 Jan 2026: <span data-title>My activity</span>");
   expect(timeline).toContain("My plan</span> (), Planned");
   expect(detail).toContain("My activity");
-  expect(sitemap).toContain("/goal/my-goal</loc>");
 });

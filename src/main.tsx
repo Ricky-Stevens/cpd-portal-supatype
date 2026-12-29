@@ -1,5 +1,6 @@
 import "./styles.css";
 import { prefetch } from "./data";
+import { site } from "./site";
 
 const RELOAD_KEY = "reloaded-at";
 
@@ -9,7 +10,12 @@ addEventListener("vite:preloadError", () => {
   location.reload();
 });
 
-prefetch(location.pathname, location.search);
+const isDefaultHost = location.hostname.endsWith(".supatype.io");
+if (isDefaultHost && location.origin !== site.url) {
+  location.replace(site.url + location.pathname + location.search);
+} else {
+  prefetch(location.pathname, location.search);
 
-const root = document.getElementById("root");
-if (root) import("./app").then(({ mount }) => mount(root));
+  const root = document.getElementById("root");
+  if (root) import("./app").then(({ mount }) => mount(root));
+}

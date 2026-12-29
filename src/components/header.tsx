@@ -17,8 +17,8 @@ export function Header() {
       <div className="mx-auto flex h-14 max-w-[76rem] items-center gap-1 px-4 sm:h-16 sm:gap-6 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-ink">
           <span aria-hidden="true" className="ramp-bar h-3 w-3 rounded-full" />
-          <span className="max-sm:sr-only">CPD</span>
-          <span className="hidden font-normal text-muted md:inline">{site.owner}</span>
+          <span className="hidden md:inline">{site.owner}</span>
+          <span className="font-normal text-muted max-sm:sr-only">CPD</span>
         </Link>
         <nav aria-label="Pages" className="flex flex-1 items-center sm:gap-1">
           <Tab href="/" active={section === "goals" || section === "goal"}>
@@ -27,8 +27,8 @@ export function Header() {
           <Tab href="/timeline" active={section === "timeline"}>
             Timeline
           </Tab>
-          <Tab href="/record" active={section === "record"}>
-            Record
+          <Tab href="/stats" active={section === "stats"}>
+            Stats
           </Tab>
         </nav>
         <div className="-mr-2 flex items-center">

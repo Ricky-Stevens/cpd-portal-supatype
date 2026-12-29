@@ -1,5 +1,5 @@
 import type { Database } from "../types/database";
-import { formatMonth } from "./lib/dates";
+import { formatMonth, formatSpan, yearsBefore } from "./lib/dates";
 
 type Tables = Database["public"]["Tables"];
 type GoalRow = Tables["goal"]["Row"];
@@ -46,7 +46,6 @@ export interface ActivityFilter {
   goal?: string;
   status?: ActivityStatus | "all";
   year?: Year;
-  from?: string;
   type?: string | undefined;
   topic?: string | undefined;
 }
@@ -104,7 +103,6 @@ export function activitiesPath(filter: ActivityFilter, offset = 0, limit = PAGE_
     query.append("full_date", `gte.${filter.year}-01-01`);
     query.append("full_date", `lte.${filter.year}-12-31`);
   }
-  if (filter.from) query.append("full_date", `gte.${filter.from}`);
   return `activity?${query}`;
 }
 
@@ -156,10 +154,12 @@ export function toGoal(row: GoalResult): Goal {
   };
 }
 
-export const goalProgress = ({ counts, activities }: Goal): string =>
-  counts.completed < activities.length
-    ? `${counts.completed} of ${activityCount(activities.length)} completed`
-    : activityCount(activities.length);
+export function goalProgress({ counts, activities }: Goal): string {
+  const total = activityCount(activities.length);
+  if (activities.length === 0) return "No activities yet";
+  if (counts.completed === 0) return `${total} planned`;
+  return counts.completed < activities.length ? `${counts.completed} of ${total} completed` : total;
+}
 
 export const activityCount = (count: number): string =>
   `${count} ${count === 1 ? "activity" : "activities"}`;
@@ -178,7 +178,11 @@ export async function fetchGoals(): Promise<Goal[]> {
   return rows.map(toGoal).sort(compareGoals);
 }
 
-const toActivity = (row: ActivityResult): Activity => ({ ...row, tags: unique(row.tags) });
+export const toActivity = (row: ActivityResult): Activity => ({
+  ...row,
+  notes: row.notes?.replace(/^\s*"([^"]*)"\s*$/, "$1") ?? null,
+  tags: unique(row.tags),
+});
 
 export async function fetchActivities(
   filter: ActivityFilter,
@@ -189,11 +193,11 @@ export async function fetchActivities(
   return rows.map(toActivity);
 }
 
-export async function fetchAllActivities(filter: ActivityFilter = {}): Promise<Activity[]> {
+export async function fetchAllActivities(): Promise<Activity[]> {
   const all: Activity[] = [];
   let page: Activity[];
   do {
-    page = await fetchActivities(filter, all.length, MAX_ROWS);
+    page = await fetchActivities({}, all.length, MAX_ROWS);
     all.push(...page);
   } while (page.length > 0);
   return all;
@@ -215,9 +219,10 @@ export function yearsOf(activities: Dated[]): number[] {
   return [...new Set(years)].sort((a, b) => b - a);
 }
 
-export function matches(entry: Entry, { status, type, topic }: Omit<TimelineFilter, "year">) {
+export function matches(entry: Entry, { status, year, type, topic }: TimelineFilter): boolean {
   return (
     entry.status === status &&
+    (year === "all" || entry.full_date.startsWith(String(year))) &&
     (!type || entry.format?.name === type) &&
     (!topic || entry.tags.includes(topic))
   );
@@ -262,17 +267,19 @@ export function groupByYear<T extends Dated>(activities: T[]): Group<T>[] {
 export type Period = "recent" | "all" | number;
 
 export function periodOf(value: string | undefined): Period | null {
-  if (value === undefined) return "recent";
-  if (value === "all") return value;
+  if (value === undefined) return "all";
+  if (value === "recent") return value;
   return /^[1-9]\d{3}$/.test(value) ? Number(value) : null;
 }
 
 export function periodStart(period: number | "recent", today: string): string {
-  if (period !== "recent") return `${period}-01-01`;
-  const date = new Date(today);
-  date.setUTCFullYear(date.getUTCFullYear() - 1);
-  return date.toISOString().slice(0, 10);
+  return period === "recent" ? yearsBefore(today, 1) : `${period}-01-01`;
 }
+
+export const isInPeriod = ({ full_date }: Dated, period: Period, today: string): boolean =>
+  typeof period === "number"
+    ? full_date.startsWith(String(period))
+    : period === "all" || full_date >= periodStart(period, today);
 
 export function groupByMonthOf<T extends Dated>(
   activities: T[],
@@ -287,6 +294,70 @@ export function groupByMonthOf<T extends Dated>(
     groups.push(monthGroup(key));
   }
   return groupInto(groups, activities);
+}
+
+export interface Range {
+  from: string;
+  to: string;
+}
+
+export function rangeOf(period: Period, first: string, today: string): Range {
+  const from = period === "all" ? "" : periodStart(period, today);
+  const to = typeof period === "number" ? `${period}-12-31` : "";
+  return clampRange({ from, to }, first, today);
+}
+
+export const clampRange = ({ from, to }: Range, first: string, today: string): Range => ({
+  from: from > first ? from : first,
+  to: to && to < today ? to : today,
+});
+
+export const isInRange = ({ full_date, status }: Entry, { from, to }: Range, today: string) =>
+  full_date >= from && (full_date <= to || (status !== "completed" && to === today));
+
+export function rangeLabel({ from, to }: Range, today: string): string {
+  const isWholeYears = from.endsWith("-01-01") && (to.endsWith("-12-31") || to === today);
+  if (!isWholeYears) return formatSpan(from, to);
+  const [first, last] = [from.slice(0, 4), to.slice(0, 4)];
+  return first === last ? first : `${first} to ${last}`;
+}
+
+const timeUnits = [
+  { unit: "month", months: 1, limit: 13 },
+  { unit: "quarter", months: 3, limit: 37 },
+  { unit: "year", months: 12, limit: Number.POSITIVE_INFINITY },
+] as const;
+
+type TimeUnit = (typeof timeUnits)[number]["unit"];
+
+const monthNumber = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+
+function timeGroup<T>(unit: TimeUnit, index: number): Group<T> {
+  if (unit === "month") {
+    const month = String((index % 12) + 1).padStart(2, "0");
+    return monthGroup(`${Math.floor(index / 12)}-${month}`);
+  }
+  const year = String(unit === "year" ? index : Math.floor(index / 4));
+  if (unit === "year") return { key: year, label: year, short: year, items: [] };
+  const quarter = `Q${(index % 4) + 1}`;
+  const label = `${quarter} ${year}`;
+  return { key: label, label, short: `${quarter} ${year.slice(2)}`, items: [] };
+}
+
+export function groupByTime<T extends Dated>(
+  activities: T[],
+  { from, to }: Range,
+): { unit: TimeUnit; groups: Group<T>[] } {
+  const length = monthNumber(to) - monthNumber(from) + 1;
+  const { unit, months } = timeUnits.find(({ limit }) => length <= limit) ?? timeUnits[2];
+  const place = (date: string) => Math.floor(monthNumber(date) / months);
+  const first = place(from);
+  const groups = Array.from({ length: place(to) - first + 1 }, (_, index) =>
+    timeGroup<T>(unit, first + index),
+  );
+  for (const activity of activities)
+    groups[place(activity.full_date) - first]?.items.push(activity);
+  return { unit, groups };
 }
 
 const NO_TYPE = "Not set";

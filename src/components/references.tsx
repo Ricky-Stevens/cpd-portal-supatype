@@ -1,6 +1,6 @@
-import { splitLinks } from "../lib/links";
+import { shortLink, splitLinks } from "../lib/links";
 
-export function References({ text }: { text: string }) {
+export function References({ text, isShort = false }: { text: string; isShort?: boolean }) {
   return splitLinks(text).map(({ text: part, isLink, start }) =>
     isLink ? (
       <a
@@ -8,9 +8,13 @@ export function References({ text }: { text: string }) {
         href={part}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-ink underline decoration-edge underline-offset-2 hover:decoration-ink"
+        className={
+          isShort
+            ? "underline-offset-2 hover:underline"
+            : "text-ink underline decoration-edge underline-offset-2 hover:decoration-ink"
+        }
       >
-        {part}
+        {isShort ? shortLink(part) : part}
       </a>
     ) : (
       part

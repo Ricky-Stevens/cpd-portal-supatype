@@ -1,17 +1,15 @@
 import { Link } from "wouter";
 import { ActivityBlade } from "../components/activity-blade";
-import { ActivityCard, ActivityRow } from "../components/activity-items";
-import { DotStrip } from "../components/dot-chart";
+import { ActivityCard } from "../components/activity-items";
 import { TITLE_TRANSITION } from "../components/goal-items";
 import { Icon } from "../components/icons";
 import { LoadMore, nextPageLoader } from "../components/load-more";
 import { LoadError, Spinner } from "../components/messages";
 import { Topics } from "../components/topics";
-import { ViewToggle } from "../components/view-toggle";
 import { type Goal, goalProgress } from "../data";
 import { formatRange } from "../lib/dates";
-import { usePageMeta, useViewMode } from "../lib/hooks";
-import { statusLabels } from "../lib/status";
+import { usePageMeta } from "../lib/hooks";
+import { goalLabels } from "../lib/status";
 import { useActivities, useGoals } from "../queries";
 import { goalMeta } from "../site";
 import { NotFoundPage } from "./not-found";
@@ -27,7 +25,7 @@ export function GoalPage({ slug }: { slug: string }) {
 function GoalDetail({ goal }: { goal: Goal }) {
   usePageMeta(goalMeta(goal));
   const facts = [
-    statusLabels[goal.status],
+    goalLabels[goal.status],
     goalProgress(goal),
     formatRange(goal.firstDate, goal.lastDate),
   ];
@@ -48,9 +46,6 @@ function GoalDetail({ goal }: { goal: Goal }) {
           {goal.title}
         </h1>
         <p className="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted">{goal.description}</p>
-        <div className="mt-7 max-w-3xl">
-          <DotStrip entries={goal.activities} />
-        </div>
         <p className="mt-4 text-ink">{facts.filter(Boolean).join(" · ")}</p>
         <div className="mt-5">
           <Topics topics={goal.tags} />
@@ -62,31 +57,18 @@ function GoalDetail({ goal }: { goal: Goal }) {
 }
 
 function GoalActivities({ slug }: { slug: string }) {
-  const viewMode = useViewMode();
   const activities = useActivities({ goal: slug });
   if (activities.isPending) return <Spinner />;
   if (!activities.data) return <LoadError onRetry={activities.refetch} />;
   return (
     <>
-      <div className="mt-12 mb-4 flex min-h-10 items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-tight">Activities</h2>
-        <ViewToggle />
-      </div>
+      <h2 className="mt-14 mb-5 text-lg font-semibold tracking-tight">Activities</h2>
       {activities.data.length === 0 && <p className="text-muted">No activities yet</p>}
-      {activities.data.length > 0 && viewMode === "rows" && (
-        <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-          {activities.data.map((activity) => (
-            <ActivityRow key={activity.id} activity={activity} showGoal={false} />
-          ))}
-        </div>
-      )}
-      {viewMode === "grid" && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {activities.data.map((activity) => (
-            <ActivityCard key={activity.id} activity={activity} showGoal={false} />
-          ))}
-        </div>
-      )}
+      <div data-glow className="grid gap-4 md:grid-cols-2">
+        {activities.data.map((activity) => (
+          <ActivityCard key={activity.id} activity={activity} showGoal={false} />
+        ))}
+      </div>
       <LoadMore pages={activities} />
       <ActivityBlade activities={activities.data} loadMore={nextPageLoader(activities)} />
     </>

@@ -14,9 +14,19 @@ interface Item {
 }
 
 const pages: Item[] = [
-  { title: "Goals", subtitle: "View all CPD goals", href: "/", type: "Page" },
-  { title: "Timeline", subtitle: "Activity timeline", href: "/timeline", type: "Page" },
-  { title: "Record", subtitle: "CPD record to review or print", href: "/record", type: "Page" },
+  { title: "Goals", subtitle: "What is in progress, next and completed", href: "/", type: "Page" },
+  {
+    title: "Timeline",
+    subtitle: "All activities and findings by month",
+    href: "/timeline",
+    type: "Page",
+  },
+  {
+    title: "Stats",
+    subtitle: "The numbers and a CPD report to print",
+    href: "/stats",
+    type: "Page",
+  },
 ];
 
 const close = () => useStore.setState({ paletteOpen: false });

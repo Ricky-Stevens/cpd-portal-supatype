@@ -32,6 +32,12 @@ export function formatSpan(first: string | undefined, last: string | undefined):
   return from === to ? `${from}` : `${from} to ${to}`;
 }
 
+export function yearsBefore(date: string, years: number): string {
+  const start = new Date(date);
+  start.setUTCFullYear(start.getUTCFullYear() - years);
+  return start.toISOString().slice(0, 10);
+}
+
 export function currentMonth(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }

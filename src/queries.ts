@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   type ActivityFilter,
   fetchActivities,
@@ -6,10 +6,7 @@ import {
   fetchAllActivities,
   fetchGoals,
   PAGE_SIZE,
-  type Period,
-  periodStart,
 } from "./data";
-import { today } from "./lib/dates";
 
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: fetchGoals });
 
@@ -21,6 +18,7 @@ export const useActivities = (filter: ActivityFilter) =>
     getNextPageParam: (page, _pages, offset) =>
       page.length === PAGE_SIZE ? offset + PAGE_SIZE : undefined,
     select: (data) => data.pages.flat(),
+    placeholderData: filter.goal ? undefined : keepPreviousData,
   });
 
 export const useActivity = (id: string | null) =>
@@ -30,11 +28,4 @@ export const useActivity = (id: string | null) =>
     enabled: id !== null,
   });
 
-export const useRecord = (period: Period) =>
-  useQuery({
-    queryKey: ["record", period],
-    queryFn: () =>
-      fetchAllActivities(
-        period === "recent" ? { from: periodStart(period, today()) } : { year: period },
-      ),
-  });
+export const useReport = () => useQuery({ queryKey: ["report"], queryFn: fetchAllActivities });

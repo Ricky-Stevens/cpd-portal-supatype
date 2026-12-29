@@ -1,17 +1,17 @@
 # CPD Portal
 
-A public record of continuing professional development (CPD): the goals, the activities and the dates.
+A public site that shows what you work on, what comes next and what you found out, in a format for continuing professional development (CPD).
 You edit the content through an AI client. The site has no admin pages, no login and no server code.
 
 Live site: [www.ricky-stevens.com](https://www.ricky-stevens.com)
 
 ## Pages
 
-| Page        | Content                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------- |
-| `/`         | One dot for each completed activity by year or type, the topics and the goals            |
-| `/timeline` | The completed or planned activities by month. The address holds the filters              |
-| `/record`   | A CPD record for an auditor: the last 12 months, one year or all years. It prints to PDF |
+| Page        | Content                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `/`         | The goals: in progress, next and completed, with what you found out                                           |
+| `/timeline` | What you worked on and found out, by month. The address holds the filters                                     |
+| `/stats`    | The numbers for all years, one year or the last 12 months, and a CPD report as a PDF for the dates you select |
 
 ## How it works
 
@@ -23,7 +23,8 @@ Visitor ──── static site ── GET /rest/v1 (public key, read only) ─
 - [Supatype](https://supatype.com) supplies the database, the access rules, the REST API, the MCP server and the hosting.
 - `schema/index.ts` defines the tables, the limits and the access rules.
 - The site is a React app that Vite builds. It reads live data, so an edit is visible after a reload.
-- The build also writes one HTML file for each page. Search engines and link previews read this static text.
+- The build also writes one HTML file for each page. Link previews read this static text.
+- The site asks search engines and AI crawlers to stay away. To let them in, change `public/robots.txt` and the `robots` tag in `index.html`.
 
 ## Make your own portal
 
@@ -33,7 +34,7 @@ You need [Bun](https://bun.sh) 1.3 or later, Node.js 24 and a Supatype account.
 2. Create a project in Supatype.
 3. Run `bunx supatype login`, then `bunx supatype link`.
 4. Open the project in Supatype Studio one time. The MCP server acts as this user.
-5. Change your name, your address and your links in `src/site.ts`.
+5. Change your name, your address, your links and the introduction in `src/site.ts`.
 6. Run `bun run deploy`. It pushes the schema, builds the site and publishes it.
 7. Run `bun run check:live https://<project>.supatype.io`. Each line must show `pass`.
 8. Run `bunx supatype logout`.

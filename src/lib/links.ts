@@ -19,3 +19,10 @@ export function splitLinks(text: string): Part[] {
   if (end < text.length) parts.push({ text: text.slice(end), isLink: false, start: end });
   return parts;
 }
+
+const ARCHIVE = /^https?:\/\/web\.archive\.org\/web\/\d+\//;
+
+export function shortLink(url: string): string {
+  const page = url.replace(ARCHIVE, "").replace(/^https?:\/\/(www\.)?/, "");
+  return ARCHIVE.test(url) ? `${page} (archived copy)` : page;
+}

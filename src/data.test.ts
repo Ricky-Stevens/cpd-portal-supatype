@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import {
   activitiesPath,
+  clampRange,
   compareGoals,
   type Entry,
   fetchActivities,
@@ -9,13 +10,19 @@ import {
   goalProgress,
   groupByMonth,
   groupByMonthOf,
+  groupByTime,
   groupByType,
   groupByYear,
+  isInPeriod,
+  isInRange,
   matches,
   periodOf,
   periodStart,
   prefetch,
+  rangeLabel,
+  rangeOf,
   timelineFilter,
+  toActivity,
   toGoal,
   topicsOf,
   yearsOf,
@@ -77,6 +84,14 @@ describe("toGoal", () => {
       "2027-01",
     ]);
   });
+});
+
+test("goalProgress names the planned activities and a goal without activities", () => {
+  const plan = (id: string) => entry("2026-12-10", { id, status: "upcoming" });
+  expect(goalProgress(toGoal(row("plans", { activities: [plan("1"), plan("2")] })))).toBe(
+    "2 activities planned",
+  );
+  expect(goalProgress(toGoal(row("empty")))).toBe("No activities yet");
 });
 
 test("compareGoals sorts by status, then by the newest last date", () => {
@@ -155,6 +170,7 @@ test("matches applies the status, the type and the topic", () => {
   expect(found("?topic=ai")).toEqual(["2026-03-31"]);
   expect(found("?status=in_progress&type=Book")).toEqual(["2026-03-01"]);
   expect(found("?type=Webinar")).toEqual([]);
+  expect(found("?year=2024")).toEqual(["2024-12-31"]);
 });
 
 const totals = (groups: { key: string; items: unknown[] }[]) =>
@@ -170,12 +186,21 @@ test("groupByMonth keeps the order of the list", () => {
 
 describe("record period", () => {
   test("accepts the last 12 months, all years or one year", () => {
-    expect([periodOf(undefined), periodOf("all"), periodOf("2024")]).toEqual([
-      "recent",
+    expect([periodOf(undefined), periodOf("recent"), periodOf("2024")]).toEqual([
       "all",
+      "recent",
       2024,
     ]);
     expect([periodOf("24"), periodOf("0000"), periodOf("2024'")]).toEqual([null, null, null]);
+  });
+
+  test("isInPeriod accepts the dates of the period only", () => {
+    const dates = ["2024-05-01", "2025-12-28", "2025-12-29", "2026-01-01"];
+    const inside = (period: Parameters<typeof isInPeriod>[1]) =>
+      dates.filter((full_date) => isInPeriod({ full_date }, period, "2026-12-29"));
+    expect(inside("all")).toEqual(dates);
+    expect(inside("recent")).toEqual(["2025-12-29", "2026-01-01"]);
+    expect(inside(2024)).toEqual(["2024-05-01"]);
   });
 
   test("starts one year ago, also after 29 February", () => {
@@ -203,6 +228,46 @@ test("the charts keep each empty month and year", () => {
   ]);
   const recent = totals(groupByMonthOf(entries, "recent", "2026-12-31"));
   expect([recent[0]?.[0], recent.at(-1)?.[0]]).toEqual(["2025-12", "2026-12"]);
+});
+
+describe("report range", () => {
+  const now = "2026-12-29";
+  const first = "2017-01-01";
+
+  test("stays between the first year and today, and an empty date is no limit", () => {
+    expect(clampRange({ from: "", to: "" }, first, now)).toEqual({ from: first, to: now });
+    expect(clampRange({ from: "0002-01-01", to: "9999-01-01" }, first, now)).toEqual({
+      from: first,
+      to: now,
+    });
+    expect(rangeOf(2025, first, now)).toEqual({ from: "2025-01-01", to: "2025-12-31" });
+    expect(rangeOf(2026, first, now)).toEqual({ from: "2026-01-01", to: now });
+  });
+
+  test("includes later planned activities only when it ends today", () => {
+    const later = { ...entry("2027-02-01", { status: "upcoming" }), tags: [] };
+    expect(isInRange(later, { from: "2026-01-01", to: now }, now)).toBe(true);
+    expect(isInRange(later, { from: "2025-01-01", to: "2025-12-31" }, now)).toBe(false);
+    expect(isInRange({ ...later, status: "completed" }, { from: first, to: now }, now)).toBe(false);
+  });
+
+  test("names whole years as years and other ranges as months", () => {
+    expect(rangeLabel({ from: "2026-01-01", to: now }, now)).toBe("2026");
+    expect(rangeLabel({ from: "2024-01-01", to: "2025-12-31" }, now)).toBe("2024 to 2025");
+    expect(rangeLabel({ from: "2024-12-29", to: now }, now)).toBe("Dec 2024 to Dec 2026");
+  });
+
+  test("the chart uses months, quarters or years, and keeps each empty one", () => {
+    const entries = [{ full_date: "2024-02-10" }, { full_date: "2026-12-01" }];
+    const chart = (from: string, to: string) => {
+      const { unit, groups } = groupByTime(entries, { from, to });
+      const sizes = groups.map(({ items }) => items.length);
+      return [unit, groups.length, groups[0]?.label, groups.at(-1)?.short, sizes[0], sizes.at(-1)];
+    };
+    expect(chart("2024-01-01", "2024-12-31")).toEqual(["month", 12, "January 2024", "Dec", 0, 0]);
+    expect(chart("2023-12-29", now)).toEqual(["quarter", 13, "Q4 2023", "Q4 26", 0, 1]);
+    expect(chart(first, now)).toEqual(["year", 10, "2017", "2026", 0, 1]);
+  });
 });
 
 test("a chart without activities has no year", () => {
@@ -259,4 +324,11 @@ test("one activity has the same fields as an activity in the list", async () => 
   );
   request.mockRestore();
   expect(one).toBe(String(many));
+});
+
+test("toActivity removes quotation marks around a complete note only", () => {
+  const notes = (text: string) =>
+    toActivity({ ...entry("2021-03-08"), notes: text, references: null, goal: null }).notes;
+  expect(notes('"- One\n- Two"')).toBe("- One\n- Two");
+  expect(notes('"One" and "two"')).toBe('"One" and "two"');
 });

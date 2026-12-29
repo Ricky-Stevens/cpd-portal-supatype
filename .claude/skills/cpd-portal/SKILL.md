@@ -57,9 +57,12 @@ soft skills, testing & quality, web platform.
 
 ## Notes
 
+The site shows the first bold sentence of the notes as the finding of the activity. It shows on the goal page and the timeline.
+
 When the user gives rough notes, write a Markdown bullet list of the key learnings:
 
-- Put the learning in bold. Then say in plain text why it is important.
+- Start with the most interesting learning. Write it as one bold sentence that a visitor understands without the rest.
+- Put each learning in bold. Then say in plain text why it is important.
 - Ask what the user changed in their work because of it. Add the answer as the last bullet.
 - Use only facts from the notes or the source. Do not invent a learning.
 - Write no heading, no summary and no action items.
@@ -86,7 +89,7 @@ Only the user knows what they did. Do not guess a date, a learning or a source.
 ## Export
 
 When the user asks for a CSV file or a spreadsheet, read all records with `list_records` (100 for each call). Use one row for
-each activity: date, title, type, goal, status, notes, references. The `/record` page prints to PDF.
+each activity: date, title, type, goal, status, notes, references. The `/stats` page prints a report to PDF.
 
 ## Remove a record
 

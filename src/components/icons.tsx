@@ -1,11 +1,17 @@
 import type { SVGProps } from "react";
 
 const paths = {
+  chevronDown: "M6 9l6 6 6-6",
   chevronLeft: "M15 19l-7-7 7-7",
   chevronRight: "M9 5l7 7-7 7",
+  check: "M5 13l4 4L19 7",
   close: "M6 18L18 6M6 6l12 12",
   search: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z",
   clock: "M12 7v5l3 3M12 3a9 9 0 100 18a9 9 0 000-18z",
+  tag: "M7.5 7.5h.01M3 5a2 2 0 012-2h5.2a2 2 0 011.4.6l8.8 8.8a2 2 0 010 2.8l-5.2 5.2a2 2 0 01-2.8 0L3.6 11.6A2 2 0 013 10.2z",
+  calendar:
+    "M8 3v4M16 3v4M4 10h16M6 5h12a2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2z",
+  layers: "M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
   sun: "M12 8a4 4 0 100 8a4 4 0 000-8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41",
 };
 

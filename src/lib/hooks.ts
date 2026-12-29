@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { useLocation, useSearch } from "wouter";
 import { type TimelineFilter, timelineFilter } from "../data";
 import { type PageMeta, site } from "../site";
-import { useStore } from "../store";
 
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
@@ -16,17 +15,11 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
-export function useViewMode(): "grid" | "rows" {
-  const viewMode = useStore((state) => state.viewMode);
-  const isMobile = useMediaQuery("(max-width: 639px)");
-  return isMobile ? "rows" : viewMode;
-}
-
-export function useSection(): "goals" | "goal" | "timeline" | "record" | null {
+export function useSection(): "goals" | "goal" | "timeline" | "stats" | null {
   const [path] = useLocation();
   if (path === "/") return "goals";
   if (/^\/timeline\/?$/.test(path)) return "timeline";
-  if (/^\/record(\/|$)/.test(path)) return "record";
+  if (/^\/stats(\/|$)/.test(path)) return "stats";
   return path.startsWith("/goal/") ? "goal" : null;
 }
 
@@ -67,15 +60,10 @@ function setHeadTag(selector: string, tag: "meta" | "link", attributes: Record<s
   if (!element.isConnected) document.head.append(element);
 }
 
-export function usePageMeta({ title, description, path, noindex = false }: PageMeta) {
+export function usePageMeta({ title, description, path }: PageMeta) {
   useEffect(() => {
     document.title = title;
     setHeadTag("meta[name=description]", "meta", { name: "description", content: description });
-    if (noindex) document.querySelector("link[rel=canonical]")?.remove();
-    else setHeadTag("link[rel=canonical]", "link", { rel: "canonical", href: site.url + path });
-    setHeadTag("meta[name=robots]", "meta", {
-      name: "robots",
-      content: noindex ? "noindex" : "index",
-    });
-  }, [title, description, path, noindex]);
+    setHeadTag("link[rel=canonical]", "link", { rel: "canonical", href: site.url + path });
+  }, [title, description, path]);
 }

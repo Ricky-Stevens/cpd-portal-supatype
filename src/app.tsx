@@ -10,7 +10,7 @@ import { usePageMeta } from "./lib/hooks";
 import { GoalPage } from "./pages/goal";
 import { GoalsPage } from "./pages/goals";
 import { NotFoundPage } from "./pages/not-found";
-import { RecordPage } from "./pages/record";
+import { StatsPage } from "./pages/stats";
 import { TimelinePage } from "./pages/timeline";
 import { goalsMeta, type PageMeta, site, timelineMeta } from "./site";
 import { useStore } from "./store";
@@ -66,15 +66,15 @@ function App() {
   useScrollToTop(path);
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen print:min-h-0">
       <Background />
       <div className="relative">
         <Header />
         <main
           tabIndex={-1}
-          className="mx-auto min-h-screen max-w-[76rem] px-4 pb-20 outline-none sm:px-8"
+          className="mx-auto min-h-screen max-w-[76rem] px-4 pb-20 outline-none sm:px-8 print:min-h-0 print:max-w-none print:p-0"
         >
-          <ErrorBoundary key={path.replace(/^\/record\/.*/, "/record")}>
+          <ErrorBoundary key={path.replace(/^\/stats\/.*/, "/stats")}>
             <Switch>
               <Route path="/">
                 <Page meta={goalsMeta}>
@@ -87,9 +87,7 @@ function App() {
                 </Page>
               </Route>
               <Route path="/goal/:slug">{({ slug }) => <GoalPage slug={slug} />}</Route>
-              <Route path="/record/:period?">
-                {({ period }) => <RecordPage period={period} />}
-              </Route>
+              <Route path="/stats/:period?">{({ period }) => <StatsPage period={period} />}</Route>
               <Route>
                 <NotFoundPage />
               </Route>

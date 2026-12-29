@@ -19,3 +19,25 @@ export function stripMarkdown(md: string): string {
     .replaceAll("\n", " ")
     .trim();
 }
+
+export function finding(notes: string | null): string | undefined {
+  const [, lead] = /^\s*(?:[-*]\s+)?\*\*(.+?)\*\*/s.exec(notes ?? "") ?? [];
+  return lead && stripMarkdown(lead);
+}
+
+const SUMMARY_LENGTH = 280;
+
+const closed = (line: string) => (/[.!?:;,]$/.test(line) ? line : `${line}.`);
+
+export function shorten(text: string): string {
+  if (text.length <= SUMMARY_LENGTH) return text;
+  const [sentences] = /^.*[.!?](?=\s)/s.exec(text.slice(0, SUMMARY_LENGTH)) ?? [];
+  const [firstSentence] = /^.*?[.!?](?=\s)/s.exec(text) ?? [];
+  return sentences ?? firstSentence ?? text;
+}
+
+export function summary(notes: string): string {
+  const find = finding(notes);
+  if (find) return closed(find);
+  return shorten(notes.split("\n").map(stripMarkdown).filter(Boolean).map(closed).join(" "));
+}

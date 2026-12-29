@@ -63,8 +63,7 @@
   --color-edge: #878394;
   --color-ink: #171420;
   --color-muted: #5e5b6b;
-  --color-needle: #e9e6f0;
-  --color-needle-near: #6f6a80;
+  --color-grid: #d9d5e6;
   --color-ramp-0: #9188be;
   --color-ramp-1: #ce3c9c;
   --color-ramp-2: #e8590c;
@@ -79,21 +78,24 @@
   --text-title--font-weight: 600;
 }
 
+@utility night {
+  color-scheme: dark;
+  --color-canvas: #0b0a12;
+  --color-surface: #14121d;
+  --color-raised: #1f1c2b;
+  --color-line: #2a2738;
+  --color-edge: #726e82;
+  --color-ink: #f2f1f7;
+  --color-muted: #a8a5b4;
+  --color-grid: #383449;
+  --color-ramp-0: #7262b7;
+  --color-ramp-1: #e652a3;
+  --color-ramp-2: #ffa349;
+}
+
 @media not print {
   .dark {
-    color-scheme: dark;
-    --color-canvas: #0b0a12;
-    --color-surface: #14121d;
-    --color-raised: #1f1c2b;
-    --color-line: #2a2738;
-    --color-edge: #726e82;
-    --color-ink: #f2f1f7;
-    --color-muted: #a8a5b4;
-    --color-needle: #1d1a29;
-    --color-needle-near: #8f8aa3;
-    --color-ramp-0: #7262b7;
-    --color-ramp-1: #e652a3;
-    --color-ramp-2: #ffa349;
+    @apply night;
   }
 }
 
@@ -145,6 +147,92 @@
   );
 }
 
+@utility ramp-line {
+  background: linear-gradient(
+    in oklab,
+    var(--color-ramp-2),
+    var(--color-ramp-1),
+    var(--color-ramp-0)
+  );
+}
+
+@utility rail {
+  background: linear-gradient(var(--color-line), var(--color-line)) 50% 0 / 1px 100% no-repeat;
+}
+
+@utility ramp-edge {
+  border-left: 2px solid;
+  border-image: linear-gradient(var(--color-ramp-2), var(--color-ramp-1), var(--color-ramp-0)) 1;
+}
+
+@utility switch {
+  width: 2.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--color-edge);
+  border-radius: 999px;
+  background:
+    radial-gradient(circle closest-side, var(--color-muted) 92%, transparent) 0.1875rem 50% /
+    0.75rem 0.75rem no-repeat var(--color-raised);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background-position 0.25s cubic-bezier(0.3, 1.3, 0.5, 1),
+    background-color 0.2s;
+
+  &:checked {
+    border-color: var(--color-ink);
+    background-color: var(--color-ink);
+    background-image: radial-gradient(circle closest-side, var(--color-canvas) 92%, transparent);
+    background-position-x: 1.1875rem;
+  }
+}
+
+@utility spot {
+  position: relative;
+
+  &::before,
+  &::after {
+    position: absolute;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 1s;
+    pointer-events: none;
+    content: "";
+  }
+
+  &::before {
+    inset: -1px;
+    padding: 2px;
+    background: radial-gradient(
+      20rem circle at var(--x, -40rem) var(--y, -40rem),
+      var(--color-ramp-2),
+      var(--color-ramp-1) 40%,
+      var(--color-ramp-0) 65%,
+      transparent
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+
+  &::after {
+    inset: 0;
+    background: radial-gradient(
+      22rem circle at var(--x, -40rem) var(--y, -40rem),
+      color-mix(in oklab, var(--color-ramp-1) 6%, transparent),
+      transparent
+    );
+  }
+
+  [data-glow]:hover > &::before {
+    opacity: 0.4;
+  }
+
+  [data-glow]:hover > &::after {
+    opacity: 1;
+  }
+}
+
 @utility prose-notes {
   --tw-prose-body: var(--color-ink);
   --tw-prose-headings: var(--color-ink);
@@ -166,6 +254,65 @@
   }
 }
 
+@utility scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+.thumb {
+  transition:
+    translate 0.32s cubic-bezier(0.3, 1.15, 0.5, 1),
+    width 0.32s cubic-bezier(0.3, 1.15, 0.5, 1);
+}
+
+.menu {
+  position: absolute;
+  inset: auto;
+  scale: 0.96;
+  translate: 0 -0.5rem;
+  opacity: 0;
+  transition:
+    scale 0.2s cubic-bezier(0.2, 0.9, 0.25, 1),
+    translate 0.2s cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 0.15s,
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+
+  &:popover-open {
+    display: flex;
+    scale: 1;
+    translate: 0 0;
+    opacity: 1;
+
+    @starting-style {
+      scale: 0.96;
+      translate: 0 -0.5rem;
+      opacity: 0;
+    }
+  }
+}
+
+.menu-item {
+  animation: menu-item 0.28s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.menu-check {
+  animation: menu-check 0.35s 0.1s cubic-bezier(0.34, 1.7, 0.6, 1) both;
+}
+
+@keyframes menu-item {
+  from {
+    translate: -0.625rem 0;
+    opacity: 0;
+  }
+}
+
+@keyframes menu-check {
+  from {
+    scale: 0;
+  }
+}
+
 dialog::backdrop {
   background: rgb(11 10 18 / 0.45);
 }
@@ -175,6 +322,39 @@ dialog::backdrop {
     transition:
       transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1),
       opacity 0.25s ease;
+  }
+
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+
+    .story {
+      view-timeline: --story;
+      view-timeline-inset: 50%;
+    }
+
+    .story-line {
+      animation: story-line linear both;
+      animation-timeline: --story;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      translate: 0 2.5rem;
+    }
+  }
+
+  @keyframes story-line {
+    from {
+      clip-path: inset(0 0 100%);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
 
   .fade-in {
@@ -251,8 +431,72 @@ dialog::backdrop {
   margin: 12mm;
 }
 
+@page cover {
+  size: A4;
+  margin: 0;
+}
+
+@page report {
+  size: A4;
+  margin: 0;
+
+  @bottom-right {
+    height: 12mm;
+    margin: -12mm 18mm 0 0;
+    content: counter(page) " of " counter(pages);
+    color: #5e5b6b;
+    font:
+      8pt "Geist",
+      sans-serif;
+    vertical-align: top;
+  }
+}
+
 @media print {
   html {
-    font-size: 11.5px;
+    background: none;
+    font-size: 13px;
+    text-rendering: geometricprecision;
+    print-color-adjust: exact;
+  }
+
+  .rise {
+    animation: none;
+  }
+
+  .report-cover {
+    page: cover;
+    width: 210mm;
+    height: 297mm;
+    padding: 18mm;
+    border-radius: 0;
+  }
+
+  .report-pages {
+    page: report;
+  }
+
+  .sheet {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    break-before: page;
+  }
+
+  .sheet-top {
+    display: table-header-group;
+    break-inside: avoid;
+  }
+
+  .sheet-end {
+    display: table-footer-group;
+    break-inside: avoid;
+  }
+
+  .report-band {
+    margin-top: -24mm;
+    padding-block: 16mm 10mm;
+    break-inside: avoid;
+    break-after: avoid;
   }
 }
